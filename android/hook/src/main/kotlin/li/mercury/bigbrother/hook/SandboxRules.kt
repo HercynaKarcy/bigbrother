@@ -28,6 +28,16 @@ internal const val PER_USER_RANGE = 100_000
 /** The first app id given to an installed app; lower ones belong to the system. */
 internal const val FIRST_APPLICATION_UID = 10_000
 
+/** The directory identity is verified before the list becomes readable. */
+internal data class SandboxOwner(val packageName: String, val device: Long, val inode: Long) {
+    companion object {
+        fun parse(fields: List<String>): SandboxOwner = SandboxOwner(fields[2], fields[3].toLong(), fields[4].toLong())
+    }
+}
+
+/** Only changes to this installation or its Ask setting can invalidate a pending choice. */
+internal data class ClipboardPolicy(val uid: Int, val owner: SandboxOwner?, val key: ClipboardKey?)
+
 /**
  * What the hook answers differently for a sandboxed uid: its own
  * [androidId], if [ownAndroidId]; no installed app but itself and the
@@ -40,6 +50,7 @@ internal data class SandboxedUid(
     val ownAndroidId: Boolean = true,
     val hidesApps: Boolean = true,
     val isolatesStorage: Boolean = false,
+    val clipboard: ClipboardPolicy? = null,
     val withheldPermissions: Set<String> = emptySet(),
 )
 
@@ -48,7 +59,7 @@ internal data class SandboxedUid(
  * `bbd/src/sandbox/identity.rs`): one `<uid> <android id>` pair per line,
  * separated by white space, the id being 16 hexadecimal digits; a line
  * `items <uid> <item>[,<item>]` naming the hook's items that are on for the
- * uid (`device_ids`, `installed_apps`, `storage`), `none` if there are
+ * uid (`device_ids`, `installed_apps`, `storage`, `clipboard`), `none` if there are
  * none; and a line `withhold <uid> <permission>[,<permission>]` naming the
  * permissions the uid is answered it does not hold, and [PROJECT_MEDIA_OP]
  * if it is answered it may not capture the screen without asking, `none`
@@ -65,10 +76,20 @@ internal data class SandboxedUid(
  */
 internal fun parseSandboxList(text: String): Map<Int, SandboxedUid> {
     val ids = mutableMapOf<Int, String>()
+    val owners = mutableMapOf<Int, SandboxOwner>()
+    val keys = mutableMapOf<Int, ClipboardKey>()
     val items = mutableMapOf<Int, Set<String>>()
     val withheld = mutableMapOf<Int, Set<String>>()
     for (line in text.lineSequence()) {
         val fields = line.trim().split(WHITE_SPACE)
+        if (fields.size == 3 && fields[0] == "ask") {
+            ClipboardKey.parse(fields[1], fields[2])?.let { keys[it.uid] = it }
+            continue
+        }
+        if (fields.size == 5 && fields[0] == "owner") {
+            fields[1].toIntOrNull()?.let { owners[it] = SandboxOwner.parse(fields) }
+            continue
+        }
         val named = when {
             fields.size == 2 -> null
             fields.size == 3 && fields[0] == ITEMS -> items
@@ -92,6 +113,7 @@ internal fun parseSandboxList(text: String): Map<Int, SandboxedUid> {
             ownAndroidId = ownAndroidId,
             hidesApps = INSTALLED_APPS in named,
             isolatesStorage = STORAGE in named,
+            clipboard = if ("clipboard" in named) ClipboardPolicy(uid, owners[uid], keys[uid]) else null,
             withheldPermissions = withheld[uid]?.minus(NONE)
                 ?: if (ownAndroidId) setOf(AD_ID_PERMISSION) else emptySet(),
         )
@@ -319,6 +341,7 @@ internal fun sandboxStatusText(
     androidId: HookState,
     appList: HookState,
     uriGrants: HookState,
+    clipboard: HookState,
     adId: HookState,
     permissions: HookState,
     legacyAccess: HookState,
@@ -338,6 +361,7 @@ internal fun sandboxStatusText(
     part("android_id", androidId)
     part("app_list", appList)
     part("uri_grants", uriGrants)
+    part("clipboard", clipboard)
     part("ad_id", adId)
     part("permissions", permissions)
     part("legacy_access", legacyAccess)

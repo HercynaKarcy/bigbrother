@@ -201,9 +201,9 @@ fn classify(cat: &str, path: &str) -> Option<Item> {
         topic::CONTACTS => Some(Item::Contacts),
         topic::MESSAGES | topic::CALL_LOG => Some(Item::Messages),
         topic::CALENDAR => Some(Item::Calendar),
-        topic::ACCOUNTS => Some(Item::ClipboardAccounts),
+        topic::ACCOUNTS => Some(Item::Accounts),
         // Isolation only withholds reading the clipboard, not writing to it.
-        topic::CLIPBOARD => (!CLIPBOARD_WRITES.contains(&path)).then_some(Item::ClipboardAccounts),
+        topic::CLIPBOARD => (!CLIPBOARD_WRITES.contains(&path)).then_some(Item::Clipboard),
         topic::LOCATION | topic::WIFI_INFO => Some(Item::Location),
         topic::CAMERA => Some(Item::Camera),
         topic::MICROPHONE => Some(Item::Microphone),
@@ -431,15 +431,13 @@ mod tests {
 
         let recent = f.query("com.example.app", 0, 1000);
         assert_eq!(recent.items.get(&Item::BodySensors), Some(&1120));
-        assert_eq!(recent.items.get(&Item::ClipboardAccounts), Some(&1130));
+        assert_eq!(recent.items.get(&Item::Clipboard), Some(&1130));
         assert_eq!(recent.items.len(), 2);
     }
 
-    #[test]
-    fn maps_every_supported_item_from_its_records() {
-        let mut f = Fixture::new("all-items");
-        f.add_sandbox(10100, "com.example.app", 1000, &["com.example.app"]);
-        let cases = [
+    fn supported_records() -> Vec<(Category, &'static str, i64, Item)> {
+        use Category::Permission;
+        vec![
             (
                 Category::Provider,
                 "content://media/external/images/media",
@@ -461,25 +459,26 @@ mod tests {
                 Item::Calendar,
             ),
             (
-                Category::Permission,
+                Permission,
                 "appop:android:get_accounts",
                 1060,
-                Item::ClipboardAccounts,
+                Item::Accounts,
             ),
             (
-                Category::Permission,
+                Permission,
+                "appop:android:read_clipboard",
+                1061,
+                Item::Clipboard,
+            ),
+            (
+                Permission,
                 "appop:android:fine_location",
                 1070,
                 Item::Location,
             ),
+            (Permission, "appop:android:camera", 1080, Item::Camera),
             (
-                Category::Permission,
-                "appop:android:camera",
-                1080,
-                Item::Camera,
-            ),
-            (
-                Category::Permission,
+                Permission,
                 "appop:android:record_audio",
                 1090,
                 Item::Microphone,
@@ -491,25 +490,33 @@ mod tests {
                 Item::BodySensors,
             ),
             (
-                Category::Permission,
+                Permission,
                 "appop:android:read_phone_state",
                 1110,
                 Item::DeviceIds,
             ),
             (
-                Category::Permission,
+                Permission,
                 "appop:android:get_usage_stats",
                 1120,
                 Item::InstalledApps,
             ),
             (
-                Category::Permission,
+                Permission,
                 "appop:android:nearby_wifi_devices",
                 1130,
                 Item::NearbyDevices,
             ),
-        ];
-        for (cat, path, ts, _) in cases {
+        ]
+    }
+
+    #[test]
+    fn maps_every_supported_item_from_its_records() {
+        let mut f = Fixture::new("all-items");
+        f.add_sandbox(10100, "com.example.app", 1000, &["com.example.app"]);
+        let cases = supported_records();
+
+        for &(cat, path, ts, _) in &cases {
             f.record(10100, "com.example.app", cat, path, ts);
         }
 

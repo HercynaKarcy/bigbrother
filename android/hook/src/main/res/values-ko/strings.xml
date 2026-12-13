@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+     Copyright (C) 2026 Mercury Li
+
+     This program is free software: you can redistribute it and/or modify
+     it under the terms of the GNU General Public License version 3 as
+     published by the Free Software Foundation.
+
+     This program is distributed in the hope that it will be useful,
+     but WITHOUT ANY WARRANTY; without even the implied warranty of
+     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+     GNU General Public License for more details.
+
+     You should have received a copy of the GNU General Public License
+     along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+<resources>
+    <string name="clipboard_request">%1$s에 클립보드 읽기를 허용할까요?</string>
+    <string name="clipboard_deny">거부</string>
+    <string name="clipboard_allow">허용</string>
+    <string name="clipboard_once">이번만</string>
+    <string name="clipboard_minutes">%1$d분</string>
+    <string name="clipboard_always">다시 묻지 않음</string>
+    <string name="clipboard_countdown">%1$d초 후 거부</string>
+    <string name="clipboard_notice">이 앱의 일반 텍스트 읽기에 적용</string>
+</resources>

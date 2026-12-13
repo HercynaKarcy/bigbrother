@@ -220,6 +220,14 @@ device identifiers. Unselected apps are unaffected.
   them. Released apps with leftover files remain accessible under **Jail ›
   Global settings › Released apps' storage**. In **Isolated storage**, tap **Add files** to
   give the app copies of selected documents. The app may keep or share them.
+- **Clipboard** is blocked by default. On Android 16 with the system hook active,
+  select **Ask each time** for a single-package app on the primary user.
+  The dialog shows short plain text immediately. Allow continues the pending
+  read. Deny or a 15-second timeout returns nothing. The app can become
+  unresponsive while waiting. Apply an answer once, for 1, 5, 10, 30 or
+  60 minutes, or until revoked. Remembered answers cover new plain text too.
+  Tap **Ask each time** again to reset. If the hook fails, Android decides
+  access. Accounts have their own setting.
 - **Personal data, sensors, and special access**: Returns empty results for
   contacts, messages and call log, calendar, clipboard and accounts, body
   sensors, and nearby devices. Location also supports **Approximate location**

@@ -289,7 +289,8 @@
     <string name="jail_item_contacts">Contacts</string>
     <string name="jail_item_messages">Messages and call log</string>
     <string name="jail_item_calendar">Calendar</string>
-    <string name="jail_item_clipboard_accounts">Clipboard and accounts</string>
+    <string name="jail_item_clipboard">Clipboard</string>
+    <string name="jail_item_accounts">Accounts</string>
     <string name="jail_item_location">Location</string>
     <string name="jail_item_camera">Camera</string>
     <string name="jail_item_microphone">Microphone</string>

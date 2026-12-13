@@ -229,7 +229,8 @@
     <string name="jail_item_contacts">Kontakte</string>
     <string name="jail_item_messages">Nachrichten und Anrufliste</string>
     <string name="jail_item_calendar">Kalender</string>
-    <string name="jail_item_clipboard_accounts">Zwischenablage und Konten</string>
+    <string name="jail_item_clipboard">Zwischenablage</string>
+    <string name="jail_item_accounts">Konten</string>
     <string name="jail_item_location">Standort</string>
     <string name="jail_item_camera">Kamera</string>
     <string name="jail_item_microphone">Mikrofon</string>

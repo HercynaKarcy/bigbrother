@@ -44,6 +44,30 @@ pub struct DisabledAll {
     pub failed: Vec<u32>,
 }
 
+/// The deadline uses the same elapsed clock as the hook. Zero means until revoked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClipboardChoice {
+    pub allowed: bool,
+    pub until_ms: i64,
+}
+
+pub(super) fn clipboard_choices(text: &str, now: i64) -> BTreeMap<u32, ClipboardChoice> {
+    text.lines()
+        .filter_map(|line| {
+            let mut fields = line.strip_prefix("clipboard_choice=")?.split(' ');
+            let uid = fields.next()?.parse().ok()?;
+            let allowed = match fields.next()? {
+                "allow" => true,
+                "deny" => false,
+                _ => return None,
+            };
+            let until_ms = fields.next()?.parse().ok()?;
+            (fields.next().is_none() && (until_ms == 0 || until_ms > now))
+                .then_some((uid, ClipboardChoice { allowed, until_ms }))
+        })
+        .collect()
+}
+
 /// The answer to `sandbox.list`.
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Listed {
@@ -54,6 +78,8 @@ pub struct Listed {
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ListedApp {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clipboard_choice: Option<ClipboardChoice>,
     pub uid: u32,
     pub package: String,
     #[serde(default)]
@@ -152,6 +178,8 @@ pub struct Status {
     #[serde(skip)]
     pub kept_answers: BTreeMap<u32, [bool; 2]>,
     #[serde(skip)]
+    pub clipboard_choices: BTreeMap<u32, ClipboardChoice>,
+    #[serde(skip)]
     pub mount_launch_refused: BTreeSet<u32>,
     #[serde(skip)]
     pub network_uids: BTreeSet<u32>,
@@ -215,6 +243,8 @@ pub struct HookHealth {
     pub android_id_hook: HookState,
     pub app_list_hook: HookState,
     pub uri_grants_hook: HookState,
+    #[serde(default)]
+    pub clipboard_hook: HookState,
     pub ad_id_hook: HookState,
     pub permissions_hook: HookState,
     #[serde(default)]
@@ -253,4 +283,14 @@ impl From<HookHealth> for HookStatus {
             health,
         }
     }
+}
+
+#[test]
+fn clipboard_status_ignores_expired_or_invalid_choices() {
+    let text = "clipboard_choice=10100 allow 0\nclipboard_choice=10101 deny 801\nclipboard_choice=10102 allow 800\nclipboard_choice=10103 allow -1\nclipboard_choice=10104 other 0\n";
+    let choices = clipboard_choices(text, 800);
+    assert_eq!(choices.len(), 2);
+    assert!(choices[&10100].allowed);
+    assert!(!choices[&10101].allowed);
+    assert_eq!(clipboard_choices(text, 801).len(), 1);
 }

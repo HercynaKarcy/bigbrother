@@ -54,6 +54,9 @@ impl Sandbox {
                     mounts: status.gate && status.gated_uids.contains(&entry.uid),
                     android_id_hook: status.hook.android_id,
                     app_list_hook: status.hook.app_list,
+                    clipboard_hook: crate::packages::user_of(entry.uid) == 0
+                        && status.hook.health.clipboard_hook
+                            == crate::sandbox::answers::HookState::Working,
                     uri_grants_hook: status.hook.uri_grants,
                     ad_id_hook: status.hook.ad_id,
                     permissions_hook: status.hook.permissions,
@@ -84,6 +87,7 @@ impl Sandbox {
                     BTreeMap::new()
                 };
                 ListedApp {
+                    clipboard_choice: status.clipboard_choices.get(&entry.uid).copied(),
                     unmet,
                     appops_checking: entry.enabled && status.checking_appops.contains(&entry.uid),
                     items,

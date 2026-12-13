@@ -16,6 +16,7 @@
 
 package li.mercury.bigbrother.core.data.bbd
 
+import li.mercury.bigbrother.core.model.ClipboardDecision
 import li.mercury.bigbrother.core.model.SandboxHookState
 import li.mercury.bigbrother.core.model.SandboxItem
 import li.mercury.bigbrother.core.model.SandboxMode
@@ -66,6 +67,7 @@ internal fun JSONObject.toBbdSandboxedApp(hookHealth: Map<SandboxPart, SandboxHo
     nameRulesNotInEffect = optInt("name_rules_not_in_effect"),
     recordingSince = if (isNull("recording_since")) null else getLong("recording_since"),
     installId = optString("install_id"),
+    clipboardDecision = optJSONObject("clipboard_choice")?.let { ClipboardDecision(it.getBoolean("allowed"), it.getLong("until_ms")) },
     autoIsolatedAt = if (isNull("auto_isolated_at")) null else getLong("auto_isolated_at"),
 )
 

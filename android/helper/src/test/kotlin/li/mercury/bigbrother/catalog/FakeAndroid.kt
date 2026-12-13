@@ -125,6 +125,8 @@ internal class FakeAndroid(wifiScanSharesCoarseLocation: Boolean = true) :
             MODE_ALLOWED,
             COARSE.takeIf { wifiScanSharesCoarseLocation },
         ),
+        GuardedOp(CLIPBOARD_OP_NAME, 29, 29, MODE_ALLOWED, permission = null),
+        GuardedOp(ACCOUNTS_OP_NAME, 62, 62, MODE_ALLOWED, permission = null),
         GuardedOp("android:camera", CAMERA_OP, CAMERA_OP, MODE_ALLOWED, CAMERA),
         GuardedOp(READ_MEDIA_IMAGES_OP_NAME, READ_MEDIA_IMAGES_OP, READ_MEDIA_IMAGES_OP, MODE_ALLOWED, READ_MEDIA_IMAGES),
         GuardedOp(
@@ -432,6 +434,8 @@ internal class FakeAndroid(wifiScanSharesCoarseLocation: Boolean = true) :
         const val FINE = "android.permission.ACCESS_FINE_LOCATION"
         const val COARSE = "android.permission.ACCESS_COARSE_LOCATION"
         const val BACKGROUND = "android.permission.ACCESS_BACKGROUND_LOCATION"
+        const val CLIPBOARD_OP_NAME = "android:read_clipboard"
+        const val ACCOUNTS_OP_NAME = "android:get_accounts"
         const val CAMERA = "android.permission.CAMERA"
         const val READ_MEDIA_IMAGES = "android.permission.READ_MEDIA_IMAGES"
         const val READ_MEDIA_IMAGES_OP_NAME = "android:read_media_images"

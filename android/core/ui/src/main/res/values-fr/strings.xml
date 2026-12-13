@@ -238,7 +238,8 @@
     <string name="jail_item_contacts">Contacts</string>
     <string name="jail_item_messages">Messages et journaux d\'appels</string>
     <string name="jail_item_calendar">Agenda</string>
-    <string name="jail_item_clipboard_accounts">Presse-papiers et comptes</string>
+    <string name="jail_item_clipboard">Presse-papiers</string>
+    <string name="jail_item_accounts">Comptes</string>
     <string name="jail_item_location">Position</string>
     <string name="jail_item_camera">Appareil photo</string>
     <string name="jail_item_microphone">Micro</string>

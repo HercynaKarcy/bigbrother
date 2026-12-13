@@ -160,8 +160,7 @@
     <string name="jail_item_messages_on_detail">A permissão aparece como concedida. Consultas de mensagens e do registro de chamadas não retornam dados.</string>
     <string name="jail_item_calendar_on">Calendário vazio</string>
     <string name="jail_item_calendar_on_detail">A permissão aparece como concedida. Consultas da agenda não retornam dados.</string>
-    <string name="jail_item_clipboard_accounts_on">Vazio</string>
-    <string name="jail_item_clipboard_accounts_on_detail">A área de transferência e a lista de contas estão vazias.</string>
+    <string name="jail_item_clipboard_on">Vazio</string>
     <string name="jail_item_location_on">Sem localização</string>
     <string name="jail_item_location_on_detail">A permissão aparece como concedida. A localização não está disponível.</string>
     <string name="jail_item_camera_on">Indisponível</string>
@@ -415,6 +414,10 @@
         <item quantity="many">%1$d apps</item>
         <item quantity="other">%1$d apps</item>
     </plurals>
+    <string name="jail_item_clipboard_on_detail">A área de transferência aparece vazia.</string>
+    <string name="jail_item_accounts_on_detail">A lista de contas aparece vazia.</string>
+    <string name="jail_mode_ask">Perguntar sempre</string>
+    <string name="jail_ask_unavailable">Não é possível perguntar. O Android decide.</string>
     <string name="jail_add_files">Adicionar arquivos</string>
     <string name="jail_import_to">Copiar para %1$s (%2$s)?</string>
     <string name="jail_import_notice">O app pode manter ou compartilhar as cópias. Os arquivos são copiados para a raiz do armazenamento isolado. Os arquivos existentes são mantidos.</string>
@@ -428,4 +431,9 @@
     <string name="jail_import_exists">Já existe</string>
     <string name="jail_import_uncertain">Verifique a lista de arquivos</string>
     <string name="jail_import_done">Concluído</string>
+    <string name="jail_mode_ask_detail">Exibe texto simples curto. O app pode aguardar 15 segundos. Depois disso, a leitura é negada. Toque novamente para apagar a escolha. Em caso de falha, o Android decide.</string>
+    <string name="jail_clipboard_timed_allow">Permitido temporariamente</string>
+    <string name="jail_clipboard_timed_deny">Negado temporariamente</string>
+    <string name="jail_clipboard_always_allow">Sempre permitir</string>
+    <string name="jail_clipboard_always_deny">Sempre negar</string>
 </resources>

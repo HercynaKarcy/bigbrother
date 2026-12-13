@@ -17,9 +17,11 @@
 package li.mercury.bigbrother.feature.jail.impl
 
 import android.os.Build
+import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Contacts
@@ -37,8 +39,11 @@ import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.ScreenshotMonitor
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.delay
+import li.mercury.bigbrother.core.model.ClipboardDecision
 import li.mercury.bigbrother.core.model.SandboxHookState
 import li.mercury.bigbrother.core.model.SandboxItem
 import li.mercury.bigbrother.core.model.SandboxMode
@@ -65,7 +70,8 @@ internal val SandboxItem.icon: ImageVector
         SandboxItem.CONTACTS -> Icons.Outlined.Contacts
         SandboxItem.MESSAGES -> Icons.Outlined.Sms
         SandboxItem.CALENDAR -> Icons.Outlined.CalendarMonth
-        SandboxItem.CLIPBOARD_ACCOUNTS -> Icons.Outlined.ContentPaste
+        SandboxItem.ACCOUNTS -> Icons.Outlined.AccountCircle
+        SandboxItem.CLIPBOARD -> Icons.Outlined.ContentPaste
         SandboxItem.LOCATION -> Icons.Outlined.LocationOn
         SandboxItem.CAMERA -> Icons.Outlined.PhotoCamera
         SandboxItem.MICROPHONE -> Icons.Outlined.Mic
@@ -88,7 +94,7 @@ private val SandboxItem.onLabel: Int
         SandboxItem.CONTACTS -> R.string.jail_item_contacts_on
         SandboxItem.MESSAGES -> R.string.jail_item_messages_on
         SandboxItem.CALENDAR -> R.string.jail_item_calendar_on
-        SandboxItem.CLIPBOARD_ACCOUNTS -> R.string.jail_item_clipboard_accounts_on
+        SandboxItem.CLIPBOARD, SandboxItem.ACCOUNTS -> R.string.jail_item_clipboard_on
         SandboxItem.LOCATION -> R.string.jail_item_location_on
         SandboxItem.CAMERA -> R.string.jail_item_camera_on
         SandboxItem.MICROPHONE -> R.string.jail_item_microphone_on
@@ -110,7 +116,8 @@ private val SandboxItem.onDetail: Int
         SandboxItem.CONTACTS -> R.string.jail_item_contacts_on_detail
         SandboxItem.MESSAGES -> R.string.jail_item_messages_on_detail
         SandboxItem.CALENDAR -> R.string.jail_item_calendar_on_detail
-        SandboxItem.CLIPBOARD_ACCOUNTS -> R.string.jail_item_clipboard_accounts_on_detail
+        SandboxItem.ACCOUNTS -> R.string.jail_item_accounts_on_detail
+        SandboxItem.CLIPBOARD -> R.string.jail_item_clipboard_on_detail
         SandboxItem.LOCATION -> R.string.jail_item_location_on_detail
         SandboxItem.CAMERA -> R.string.jail_item_camera_on_detail
         SandboxItem.MICROPHONE -> R.string.jail_item_microphone_on_detail
@@ -131,6 +138,7 @@ internal fun modeLabel(item: SandboxItem, mode: SandboxMode): String = stringRes
         SandboxMode.ON -> item.onLabel
         SandboxMode.COARSE -> R.string.jail_mode_coarse
         SandboxMode.FOREGROUND -> R.string.jail_mode_foreground
+        SandboxMode.ASK -> R.string.jail_mode_ask
         SandboxMode.SELECTED_PHOTOS -> UiR.string.jail_mode_selected_photos
         SandboxMode.OFF -> if (item == SandboxItem.NETWORK) R.string.jail_network_allowed_detail else R.string.jail_mode_off
     },
@@ -144,15 +152,51 @@ internal fun modeLabel(item: SandboxItem, mode: SandboxMode): String = stringRes
 internal fun SandboxItem.availableModes(
     current: SandboxMode?,
     sdkInt: Int = Build.VERSION.SDK_INT,
-): List<SandboxMode> {
-    if (this != SandboxItem.STORAGE || isModeSupported(SandboxMode.SELECTED_PHOTOS, sdkInt)) return modes
-    if (current == SandboxMode.SELECTED_PHOTOS) return modes
-    return modes.filterNot { it == SandboxMode.SELECTED_PHOTOS }
+    canAsk: Boolean = false,
+): List<SandboxMode> = modes.filter { it == current || (isModeSupported(it, sdkInt) && (it != SandboxMode.ASK || canAsk)) }
+
+@Composable
+internal fun clipboardStatus(choice: ClipboardDecision): String {
+    val until = choice.untilElapsedMillis
+    val timed = until > 0L
+    if (timed) {
+        val expired = produceState(false, until) {
+            // Do not keep showing a temporary grant while the details page stays open.
+            value = false
+            while (true) {
+                val left = until - SystemClock.elapsedRealtime()
+                if (left <= 0L) break
+                delay(minOf(left, 1_000L))
+            }
+            value = true
+        }
+        if (expired.value) return stringResource(R.string.jail_mode_ask)
+    }
+    return stringResource(
+        when {
+            timed && choice.allowed -> R.string.jail_clipboard_timed_allow
+            timed -> R.string.jail_clipboard_timed_deny
+            choice.allowed -> R.string.jail_clipboard_always_allow
+            else -> R.string.jail_clipboard_always_deny
+        },
+    )
+}
+
+@Composable
+internal fun unmetItemReason(item: SandboxItem, unmet: Set<SandboxPart>, hookHealth: Map<SandboxPart, SandboxHookState>): String {
+    val reason = stringResource(notInEffect(item, unmet, hookHealth))
+    return if (SandboxPart.MOUNT_LAUNCH_REFUSED in unmet) {
+        stringResource(R.string.jail_mount_launch_refused, reason)
+    } else {
+        reason
+    }
 }
 
 /** A missing mount or packet filter changes what the whole item can do. */
 @StringRes
 internal fun notInEffect(item: SandboxItem, unmet: Set<SandboxPart>, hookHealth: Map<SandboxPart, SandboxHookState>): Int = when {
+    SandboxPart.CLIPBOARD_HOOK in unmet -> R.string.jail_ask_unavailable
+
     SandboxPart.PACKET_FILTER in unmet -> R.string.jail_not_in_effect_packet_filter
 
     item == SandboxItem.NETWORK -> R.string.jail_not_in_effect_resolver
@@ -239,6 +283,7 @@ internal fun modeDetail(item: SandboxItem, mode: SandboxMode): String = stringRe
         SandboxMode.ON -> item.onDetail
         SandboxMode.COARSE -> R.string.jail_mode_coarse_detail
         SandboxMode.FOREGROUND -> R.string.jail_mode_foreground_detail
+        SandboxMode.ASK -> R.string.jail_mode_ask_detail
         SandboxMode.SELECTED_PHOTOS -> R.string.jail_mode_selected_photos_detail
         SandboxMode.OFF -> error("Off is chosen with the switch")
     },

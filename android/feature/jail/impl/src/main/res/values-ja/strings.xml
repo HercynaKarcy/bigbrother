@@ -140,8 +140,7 @@
     <string name="jail_item_messages_on_detail">権限は許可済みと表示されますが、メッセージと通話履歴の問い合わせ結果は空になります。</string>
     <string name="jail_item_calendar_on">空のカレンダー</string>
     <string name="jail_item_calendar_on_detail">権限は許可済みと表示されますが、カレンダーの問い合わせ結果は空になります。</string>
-    <string name="jail_item_clipboard_accounts_on">空</string>
-    <string name="jail_item_clipboard_accounts_on_detail">クリップボードとアカウントリストは空です。</string>
+    <string name="jail_item_clipboard_on">空</string>
     <string name="jail_item_location_on">位置情報なし</string>
     <string name="jail_item_location_on_detail">権限は許可済みと表示されますが、位置情報は取得できません。</string>
     <string name="jail_item_camera_on">利用不可</string>
@@ -350,6 +349,10 @@
     <plurals name="jail_storage_released_apps">
         <item quantity="other">%1$d 件のアプリ</item>
     </plurals>
+    <string name="jail_item_clipboard_on_detail">クリップボードは空として表示されます。</string>
+    <string name="jail_item_accounts_on_detail">アカウント一覧は空として表示されます。</string>
+    <string name="jail_mode_ask">毎回確認</string>
+    <string name="jail_ask_unavailable">確認できません。Android の設定に従います。</string>
     <string name="jail_add_files">ファイルを追加</string>
     <string name="jail_import_to">%1$s（%2$s）にコピーしますか？</string>
     <string name="jail_import_notice">アプリはコピーを保存、共有できます。隔離ストレージの最上位にコピーされ、既存のファイルは保持されます。</string>
@@ -363,4 +366,9 @@
     <string name="jail_import_exists">すでに存在します</string>
     <string name="jail_import_uncertain">ファイル一覧を確認してください</string>
     <string name="jail_import_done">完了</string>
+    <string name="jail_mode_ask_detail">短いプレーンテキストを表示します。アプリは最大 15 秒待機し、時間切れで今回の読み取りを拒否します。再度タップすると選択を解除します。機能しない場合は Android が判断します。</string>
+    <string name="jail_clipboard_timed_allow">一時的に許可</string>
+    <string name="jail_clipboard_timed_deny">一時的に拒否</string>
+    <string name="jail_clipboard_always_allow">常に許可</string>
+    <string name="jail_clipboard_always_deny">常に拒否</string>
 </resources>

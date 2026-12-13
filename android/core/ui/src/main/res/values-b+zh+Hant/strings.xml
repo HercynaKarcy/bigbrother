@@ -221,7 +221,8 @@
     <string name="jail_item_contacts">聯絡人</string>
     <string name="jail_item_messages">簡訊和通話記錄</string>
     <string name="jail_item_calendar">日曆</string>
-    <string name="jail_item_clipboard_accounts">剪貼簿和帳戶</string>
+    <string name="jail_item_clipboard">剪貼簿</string>
+    <string name="jail_item_accounts">帳戶</string>
     <string name="jail_item_location">位置</string>
     <string name="jail_item_camera">相機</string>
     <string name="jail_item_microphone">麥克風</string>

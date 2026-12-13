@@ -256,6 +256,8 @@ internal class DaemonDouble(private val android: FakeAndroid) {
             "on" -> ops += "android:camera=1"
             "foreground" -> ops += "android:camera=4"
         }
+        if (items["accounts"] == "on") ops += "${FakeAndroid.ACCOUNTS_OP_NAME}=1"
+        if (items["clipboard"] == "on") ops += "${FakeAndroid.CLIPBOARD_OP_NAME}=1"
         when (items["storage"]) {
             "on" -> ops += listOf("${FakeAndroid.READ_MEDIA_IMAGES_OP_NAME}=1", "${FakeAndroid.READ_MEDIA_VISUAL_USER_SELECTED_OP_NAME}=1")
             "selected_photos" -> ops += "${FakeAndroid.READ_MEDIA_IMAGES_OP_NAME}=1"

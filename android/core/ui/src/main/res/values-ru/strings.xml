@@ -247,7 +247,8 @@
     <string name="jail_item_contacts">Контакты</string>
     <string name="jail_item_messages">Сообщения и список вызовов</string>
     <string name="jail_item_calendar">Календарь</string>
-    <string name="jail_item_clipboard_accounts">Буфер обмена и аккаунты</string>
+    <string name="jail_item_clipboard">Буфер обмена</string>
+    <string name="jail_item_accounts">Аккаунты</string>
     <string name="jail_item_location">Местоположение</string>
     <string name="jail_item_camera">Камера</string>
     <string name="jail_item_microphone">Микрофон</string>

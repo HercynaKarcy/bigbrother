@@ -222,7 +222,8 @@
     <string name="jail_item_contacts">通讯录</string>
     <string name="jail_item_messages">短信和通话记录</string>
     <string name="jail_item_calendar">日历</string>
-    <string name="jail_item_clipboard_accounts">剪贴板和账户</string>
+    <string name="jail_item_clipboard">剪贴板</string>
+    <string name="jail_item_accounts">账户</string>
     <string name="jail_item_location">位置信息</string>
     <string name="jail_item_camera">相机</string>
     <string name="jail_item_microphone">麦克风</string>

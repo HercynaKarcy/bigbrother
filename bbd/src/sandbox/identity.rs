@@ -54,7 +54,7 @@ use std::{
 
 use anyhow::Context as _;
 
-use super::answers::{HookHealth, HookState};
+use super::answers::{self, HookHealth, HookState};
 use super::{
     Effect, Entry, Global, HookStatus, Resumed, Snapshot, Status,
     items::{KEPT, Settings},
@@ -89,6 +89,7 @@ struct Listed {
     package: String,
     install_id: String,
     android_id: String,
+    clipboard_key: Option<String>,
     /// The items the hook carries out for it, in the order of
     /// [`HOOKED`](super::items::HOOKED).
     items: Vec<Item>,
@@ -104,6 +105,7 @@ fn listed(entry: &Entry, items: &Settings) -> Option<Listed> {
         package: entry.package.clone(),
         install_id: entry.install_id.clone(),
         android_id: entry.android_id.clone(),
+        clipboard_key: items.clipboard_key().map(str::to_owned),
         items: hooked,
         withheld,
     })
@@ -319,6 +321,9 @@ fn list_text(apps: &BTreeMap<u32, Listed>) -> String {
     let mut text = String::new();
     for (uid, listed) in apps {
         text.push_str(&format!("{uid} {}\n", listed.android_id));
+        if let Some(key) = &listed.clipboard_key {
+            text.push_str(&format!("ask {uid} {key}\n"));
+        }
         if listed.items != UNNAMED {
             let items: Vec<&str> = listed.items.iter().map(|item| item.name()).collect();
             let items = if items.is_empty() {
@@ -442,6 +447,10 @@ impl Effect for Identity {
             return;
         };
         status.hook = parse_status(&text, &boot, self.acknowledged(&text));
+        if status.hook.health.clipboard_hook == HookState::Working {
+            let elapsed = crate::clock::clock_ns(libc::CLOCK_BOOTTIME) / 1_000_000;
+            status.clipboard_choices = answers::clipboard_choices(&text, elapsed);
+        }
         for answer in parse_kept(&text) {
             let index = KEPT.iter().position(|name| *name == answer.permission);
             if let Some(index) =
@@ -520,6 +529,7 @@ fn parse_status(text: &str, boot_id: &str, acknowledged: bool) -> HookStatus {
         android_id_hook: state("android_id"),
         app_list_hook: state("app_list"),
         uri_grants_hook: state("uri_grants"),
+        clipboard_hook: state("clipboard"),
         ad_id_hook: state("ad_id"),
         permissions_hook: state("permissions"),
         legacy_access_hook: state("legacy_access"),
@@ -630,7 +640,8 @@ mod tests {
         let mut own = Settings::default();
         for item in [
             Item::Storage,
-            Item::ClipboardAccounts,
+            Item::Accounts,
+            Item::Clipboard,
             Item::Location,
             Item::Microphone,
             Item::NearbyDevices,
@@ -700,7 +711,7 @@ mod tests {
         let only_accounts = with(&[
             (Item::InstalledApps, Mode::Off),
             (Item::DeviceIds, Mode::Off),
-            (Item::ClipboardAccounts, Mode::On),
+            (Item::Accounts, Mode::On),
         ]);
         started
             .enable(&mut entry(10300, "00000000000000cc"), &[], &only_accounts)
@@ -859,6 +870,10 @@ mod tests {
                         package: String::new(),
                         install_id: String::new(),
                         android_id,
+                        clipboard_key: named
+                            .iter()
+                            .find_map(|s| s.strip_prefix("ask="))
+                            .map(str::to_owned),
                         items: HOOKED
                             .into_iter()
                             .filter(|item| named.contains(&item.name()))
@@ -912,6 +927,7 @@ mod tests {
                 android_id_hook: expected("android_id"),
                 app_list_hook: expected("app_list"),
                 uri_grants_hook: expected("uri_grants"),
+                clipboard_hook: expected("clipboard"),
                 ad_id_hook: expected("ad_id"),
                 permissions_hook: expected("permissions"),
                 legacy_access_hook: expected("legacy_access"),
@@ -927,6 +943,15 @@ mod tests {
                 "{:?}",
                 case.line
             );
+            let choices = answers::clipboard_choices(&case.line, 1);
+            let lines: Vec<_> = choices
+                .iter()
+                .map(|(uid, choice)| {
+                    let action = if choice.allowed { "allow" } else { "deny" };
+                    format!("{uid} {action} {}", choice.until_ms)
+                })
+                .collect();
+            assert_eq!(lines.join(";"), case.get("choice").unwrap_or(""));
             let kept: Vec<String> = parse_kept(&case.line)
                 .into_iter()
                 .map(|a| format!("{} {} {} {}", a.uid, a.permission, a.pid, a.start))

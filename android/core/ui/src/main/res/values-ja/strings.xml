@@ -221,7 +221,8 @@
     <string name="jail_item_contacts">連絡先</string>
     <string name="jail_item_messages">メッセージと通話履歴</string>
     <string name="jail_item_calendar">カレンダー</string>
-    <string name="jail_item_clipboard_accounts">クリップボードとアカウント</string>
+    <string name="jail_item_clipboard">クリップボード</string>
+    <string name="jail_item_accounts">アカウント</string>
     <string name="jail_item_location">位置情報</string>
     <string name="jail_item_camera">カメラ</string>
     <string name="jail_item_microphone">マイク</string>

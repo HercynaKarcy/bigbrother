@@ -31,8 +31,8 @@ pub enum Item {
     /// Messages and the call log.
     Messages,
     Calendar,
-    /// The clipboard and the accounts on the device.
-    ClipboardAccounts,
+    Accounts,
+    Clipboard,
     Location,
     Camera,
     Microphone,
@@ -75,4 +75,6 @@ pub enum Mode {
     /// permissions ignored, while photos and videos the user chose in
     /// Android's permission picker remain readable via `MediaStore`.
     SelectedPhotos,
+    /// Ask about each plain-text clipboard read.
+    Ask,
 }

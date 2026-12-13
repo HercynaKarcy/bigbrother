@@ -170,8 +170,7 @@
     <string name="jail_item_messages_on_detail">Разрешение отображается как выданное. Запросы сообщений и списка вызовов ничего не возвращают.</string>
     <string name="jail_item_calendar_on">Пустой календарь</string>
     <string name="jail_item_calendar_on_detail">Разрешение отображается как выданное. Запросы к календарю ничего не возвращают.</string>
-    <string name="jail_item_clipboard_accounts_on">Пусто</string>
-    <string name="jail_item_clipboard_accounts_on_detail">Буфер обмена и список учетных записей пусты.</string>
+    <string name="jail_item_clipboard_on">Пусто</string>
     <string name="jail_item_location_on">Нет местоположения</string>
     <string name="jail_item_location_on_detail">Разрешение отображается как выданное. Местоположение недоступно.</string>
     <string name="jail_item_camera_on">Недоступно</string>
@@ -447,6 +446,10 @@
         <item quantity="many">%1$d приложений</item>
         <item quantity="other">%1$d приложения</item>
     </plurals>
+    <string name="jail_item_clipboard_on_detail">Буфер обмена выглядит пустым.</string>
+    <string name="jail_item_accounts_on_detail">Список аккаунтов выглядит пустым.</string>
+    <string name="jail_mode_ask">Спрашивать каждый раз</string>
+    <string name="jail_ask_unavailable">Запрос недоступен. Действуют правила Android.</string>
     <string name="jail_add_files">Добавить файлы</string>
     <string name="jail_import_to">Скопировать в %1$s (%2$s)?</string>
     <string name="jail_import_notice">Приложение может сохранить копии или поделиться ими. Файлы копируются в корень изолированного хранилища. Существующие файлы сохраняются.</string>
@@ -460,4 +463,9 @@
     <string name="jail_import_exists">Уже существует</string>
     <string name="jail_import_uncertain">Проверьте список файлов</string>
     <string name="jail_import_done">Готово</string>
+    <string name="jail_mode_ask_detail">Показывает короткий текст. Приложение может ждать 15 секунд, после чего запрос отклоняется. Нажмите ещё раз, чтобы сбросить выбор. При сбое решение принимает Android.</string>
+    <string name="jail_clipboard_timed_allow">Временно разрешено</string>
+    <string name="jail_clipboard_timed_deny">Временно запрещено</string>
+    <string name="jail_clipboard_always_allow">Всегда разрешать</string>
+    <string name="jail_clipboard_always_deny">Всегда запрещать</string>
 </resources>

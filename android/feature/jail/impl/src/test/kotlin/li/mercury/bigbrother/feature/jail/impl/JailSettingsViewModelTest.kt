@@ -102,8 +102,8 @@ class JailSettingsViewModelTest {
     fun givenItemOn_whenTurnedOffAndChosenAgain_thenGlobalModeFollows() = runTest {
         val viewModel = viewModel()
 
-        viewModel.setOn(SandboxItem.CLIPBOARD_ACCOUNTS, on = false)
-        assertEquals(SandboxMode.OFF, viewModel.uiState.value.global?.get(SandboxItem.CLIPBOARD_ACCOUNTS))
+        viewModel.setOn(SandboxItem.CLIPBOARD, on = false)
+        assertEquals(SandboxMode.OFF, viewModel.uiState.value.global?.get(SandboxItem.CLIPBOARD))
 
         viewModel.choose(SandboxItem.LOCATION, SandboxMode.COARSE)
         assertEquals(SandboxMode.COARSE, viewModel.uiState.value.global?.get(SandboxItem.LOCATION))

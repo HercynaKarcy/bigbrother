@@ -28,6 +28,17 @@ import kotlin.test.assertEquals
 
 class ItemsTest {
     @Test
+    fun givenClipboard_whenScopeOrAndroidIsUnsupported_thenCanOnlyExitAsk() {
+        val clipboard = SandboxItem.CLIPBOARD
+        val basic = listOf(SandboxMode.ON, SandboxMode.OFF)
+        assertEquals(basic, clipboard.availableModes(null, 36))
+        assertEquals(basic, clipboard.availableModes(null, 35, canAsk = true))
+        assertEquals(basic, clipboard.availableModes(null, 37, canAsk = true))
+        assertEquals(clipboard.modes, clipboard.availableModes(null, 36, canAsk = true))
+        assertEquals(clipboard.modes, clipboard.availableModes(SandboxMode.ASK, 35))
+    }
+
+    @Test
     fun givenAndroidVersion_whenStorageModesListed_thenSelectedPhotosOfferedFromAndroid14OrWhenExplicitlyChosen() {
         assertEquals(
             listOf(SandboxMode.ON, SandboxMode.SELECTED_PHOTOS, SandboxMode.OFF),

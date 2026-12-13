@@ -10,7 +10,7 @@
 # bad     the hook finds no sandboxed app in the file
 #
 # The meaning has one word per sandboxed uid:
-# app=<uid>/<android id>[/device_ids][/installed_apps][/storage]
+# app=<uid>/<android id>[/device_ids][/installed_apps][/storage][/clipboard][/ask=<key>]
 # [/<permission>]..., naming the hook's items that are on for it and the
 # permissions it answers the uid it does not hold. A permission has dots,
 # an item none. A uid without a withhold line is from a daemon before the
@@ -67,3 +67,5 @@ bad	items 10208 device_ids
 bad	1000 0123456789abcdef
 bad	101000 0123456789abcdef
 bad	0 0123456789abcdef
+line	10100 00000000000000aa\nitems 10100 clipboard\nwithhold 10100 android.permission.DUMP\n	app=10100/00000000000000aa/clipboard/android.permission.DUMP
+line	10100 00000000000000aa\nask 10100 0123456789abcdef0123456789abcdef\nitems 10100 clipboard\nwithhold 10100 android.permission.DUMP\n	app=10100/00000000000000aa/clipboard/ask=0123456789abcdef0123456789abcdef/android.permission.DUMP

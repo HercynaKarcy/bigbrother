@@ -64,7 +64,7 @@ HELPER='catalog[.]FrameworkHelper'
 SETTLE=3
 # Every item of the sandbox (`bbd/src/sandbox/items.rs`), each set to on,
 # or back to the global settings.
-ITEMS="storage cpu_info contacts messages calendar clipboard_accounts location camera microphone
+ITEMS="storage cpu_info contacts messages calendar accounts clipboard location camera microphone
 body_sensors device_ids installed_apps nearby_devices notification_content screen_content"
 ALL_ON="" ALL_GLOBAL=""
 for item in $ITEMS; do
