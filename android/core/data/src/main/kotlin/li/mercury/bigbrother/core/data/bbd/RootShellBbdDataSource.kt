@@ -23,14 +23,17 @@ import li.mercury.bigbrother.core.common.dispatchers.Dispatcher
 import li.mercury.bigbrother.core.data.RecordsException
 import li.mercury.bigbrother.core.data.root.RootShell
 import li.mercury.bigbrother.core.data.root.bbd
+import li.mercury.bigbrother.core.data.root.bbdFailure
 import li.mercury.bigbrother.core.data.root.bbdStatsForDiagnostics
 import li.mercury.bigbrother.core.data.root.daemonCommandFailure
 import li.mercury.bigbrother.core.data.root.shellQuoted
 import li.mercury.bigbrother.core.data.toLoadFailure
 import li.mercury.bigbrother.core.model.BucketSize
 import li.mercury.bigbrother.core.model.Category
+import li.mercury.bigbrother.core.model.ImportResult
 import li.mercury.bigbrother.core.model.LoadFailure
 import li.mercury.bigbrother.core.model.NetworkTarget
+import li.mercury.bigbrother.core.model.PickedDocument
 import li.mercury.bigbrother.core.model.SandboxItem
 import li.mercury.bigbrother.core.model.SandboxMode
 import li.mercury.bigbrother.core.model.TimeRange
@@ -233,6 +236,26 @@ internal class RootShellBbdDataSource @Inject constructor(
             // The command succeeded; the repository will read the settings again.
             null
         }
+    }
+
+    override suspend fun importSandboxFile(uid: Int, packageName: String, installId: String, document: PickedDocument, open: () -> java.io.InputStream): ImportResult = try {
+        require(document.accepts(document.name) && installId.isNotBlank())
+        val header = JSONObject().put("uid", uid).put("package", packageName)
+            .put("install_id", installId).put("name", document.name).put("size", document.size).toString()
+        val (bytes, response) = rootShell.importDocument(header.encodeToByteArray(), open)
+        response.bbdFailure()?.let { throw it }
+        when (response.output.trim()) {
+            "copied $bytes" -> ImportResult.COPIED
+            "exists" -> ImportResult.EXISTS
+            "uncertain" -> ImportResult.UNCERTAIN
+            else -> throw RecordsException.BadResponse()
+        }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: RecordsException) {
+        throw e
+    } catch (_: Exception) {
+        throw RecordsException.CommandFailed()
     }
 
     override suspend fun getSandboxStorageSummary(userId: Int?): BbdSandboxStorageSummary = decode {

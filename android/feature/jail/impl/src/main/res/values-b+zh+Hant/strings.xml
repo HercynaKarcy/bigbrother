@@ -350,4 +350,17 @@
     <plurals name="jail_storage_released_apps">
         <item quantity="other">%1$d 個應用程式</item>
     </plurals>
+    <string name="jail_add_files">新增檔案</string>
+    <string name="jail_import_to">複製到 %1$s（%2$s）？</string>
+    <string name="jail_import_notice">應用程式可以保留或分享副本。檔案將複製到隔離儲存空間根目錄，現有檔案會保留。</string>
+    <string name="jail_import_name">檔案名稱</string>
+    <string name="jail_import_invalid">請使用有效的檔名，每個檔案不能超過 2 GiB。</string>
+    <string name="jail_import_copy">複製</string>
+    <string name="jail_import_cancel">取消</string>
+    <string name="jail_import_busy">正在複製檔案</string>
+    <string name="jail_import_outcome">匯入結果</string>
+    <string name="jail_import_copied">已複製</string>
+    <string name="jail_import_exists">檔案已存在</string>
+    <string name="jail_import_uncertain">請檢查檔案清單</string>
+    <string name="jail_import_done">完成</string>
 </resources>

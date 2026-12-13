@@ -18,13 +18,16 @@ package li.mercury.bigbrother.core.data.bbd
 
 import li.mercury.bigbrother.core.model.BucketSize
 import li.mercury.bigbrother.core.model.Category
+import li.mercury.bigbrother.core.model.ImportResult
 import li.mercury.bigbrother.core.model.NetworkTarget
+import li.mercury.bigbrother.core.model.PickedDocument
 import li.mercury.bigbrother.core.model.SandboxItem
 import li.mercury.bigbrother.core.model.SandboxMode
 import li.mercury.bigbrother.core.model.TimeRange
 import java.time.ZoneId
 
 internal open class TestBbdDataSource : BbdDataSource {
+    override suspend fun importSandboxFile(uid: Int, packageName: String, installId: String, document: PickedDocument, open: () -> java.io.InputStream): ImportResult = error("Unexpected import")
     override suspend fun getApps(range: TimeRange): List<BbdAppSummary> = error("Unexpected getApps call")
 
     override suspend fun getAccesses(uid: Int, category: Category?, range: TimeRange, limit: Int, offset: Int): List<BbdAccess> = error("Unexpected getAccesses call")

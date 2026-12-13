@@ -447,4 +447,17 @@
         <item quantity="many">%1$d приложений</item>
         <item quantity="other">%1$d приложения</item>
     </plurals>
+    <string name="jail_add_files">Добавить файлы</string>
+    <string name="jail_import_to">Скопировать в %1$s (%2$s)?</string>
+    <string name="jail_import_notice">Приложение может сохранить копии или поделиться ими. Файлы копируются в корень изолированного хранилища. Существующие файлы сохраняются.</string>
+    <string name="jail_import_name">Имя файла</string>
+    <string name="jail_import_invalid">Используйте допустимые имена и файлы до 2 ГиБ.</string>
+    <string name="jail_import_copy">Копировать</string>
+    <string name="jail_import_cancel">Отмена</string>
+    <string name="jail_import_busy">Копирование файлов</string>
+    <string name="jail_import_outcome">Результат импорта</string>
+    <string name="jail_import_copied">Скопировано</string>
+    <string name="jail_import_exists">Уже существует</string>
+    <string name="jail_import_uncertain">Проверьте список файлов</string>
+    <string name="jail_import_done">Готово</string>
 </resources>

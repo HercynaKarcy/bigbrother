@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
+import androidx.compose.material.icons.automirrored.outlined.NoteAdd
 import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
@@ -88,6 +89,7 @@ internal fun StorageTopBar(
     background: Color,
     scrollBehavior: TopAppBarScrollBehavior,
     onBack: () -> Unit,
+    onPick: () -> Unit,
     onSelectAll: () -> Unit,
     onClearSelection: () -> Unit,
 ) {
@@ -140,6 +142,11 @@ internal fun StorageTopBar(
                 scrollBehavior = scrollBehavior,
                 onBack = onBack,
                 actions = {
+                    if (state.canImport && !state.loading && state.failure == null) {
+                        IconButton(onClick = onPick, enabled = !state.busy) {
+                            Icon(Icons.AutoMirrored.Outlined.NoteAdd, contentDescription = stringResource(R.string.jail_add_files))
+                        }
+                    }
                     if (state.enabled) {
                         IsolatedAppIcon(state.info, state.name, Modifier.padding(end = 16.dp))
                     } else {

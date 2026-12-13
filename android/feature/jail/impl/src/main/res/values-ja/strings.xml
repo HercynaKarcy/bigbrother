@@ -350,4 +350,17 @@
     <plurals name="jail_storage_released_apps">
         <item quantity="other">%1$d 件のアプリ</item>
     </plurals>
+    <string name="jail_add_files">ファイルを追加</string>
+    <string name="jail_import_to">%1$s（%2$s）にコピーしますか？</string>
+    <string name="jail_import_notice">アプリはコピーを保存、共有できます。隔離ストレージの最上位にコピーされ、既存のファイルは保持されます。</string>
+    <string name="jail_import_name">ファイル名</string>
+    <string name="jail_import_invalid">有効なファイル名と 2 GiB 以下のファイルを使用してください。</string>
+    <string name="jail_import_copy">コピー</string>
+    <string name="jail_import_cancel">キャンセル</string>
+    <string name="jail_import_busy">ファイルをコピー中</string>
+    <string name="jail_import_outcome">インポート結果</string>
+    <string name="jail_import_copied">コピー済み</string>
+    <string name="jail_import_exists">すでに存在します</string>
+    <string name="jail_import_uncertain">ファイル一覧を確認してください</string>
+    <string name="jail_import_done">完了</string>
 </resources>

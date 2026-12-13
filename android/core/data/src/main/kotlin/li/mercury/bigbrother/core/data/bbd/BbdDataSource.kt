@@ -18,7 +18,9 @@ package li.mercury.bigbrother.core.data.bbd
 
 import li.mercury.bigbrother.core.model.BucketSize
 import li.mercury.bigbrother.core.model.Category
+import li.mercury.bigbrother.core.model.ImportResult
 import li.mercury.bigbrother.core.model.NetworkTarget
+import li.mercury.bigbrother.core.model.PickedDocument
 import li.mercury.bigbrother.core.model.SandboxItem
 import li.mercury.bigbrother.core.model.SandboxMode
 import li.mercury.bigbrother.core.model.TimeRange
@@ -58,6 +60,8 @@ internal interface BbdDataSource {
     suspend fun unblockNetwork(packageName: String, userId: Int, target: NetworkTarget)
 
     suspend fun clearNetwork(packageName: String, userId: Int): BbdNetworkClearResult
+
+    suspend fun importSandboxFile(uid: Int, packageName: String, installId: String, document: PickedDocument, open: () -> java.io.InputStream): ImportResult
 
     suspend fun listSandboxApps(): List<BbdSandboxedApp>
 

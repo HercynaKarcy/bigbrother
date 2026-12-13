@@ -350,4 +350,17 @@
     <plurals name="jail_storage_released_apps">
         <item quantity="other">%1$d aplikasi</item>
     </plurals>
+    <string name="jail_add_files">Tambahkan file</string>
+    <string name="jail_import_to">Salin ke %1$s (%2$s)?</string>
+    <string name="jail_import_notice">Aplikasi dapat menyimpan atau membagikan salinan. File disalin ke direktori utama penyimpanan terisolasi. File yang ada tetap disimpan.</string>
+    <string name="jail_import_name">Nama file</string>
+    <string name="jail_import_invalid">Gunakan nama yang valid dan file hingga 2 GiB.</string>
+    <string name="jail_import_copy">Salin</string>
+    <string name="jail_import_cancel">Batal</string>
+    <string name="jail_import_busy">Menyalin file</string>
+    <string name="jail_import_outcome">Hasil impor</string>
+    <string name="jail_import_copied">Disalin</string>
+    <string name="jail_import_exists">Sudah ada</string>
+    <string name="jail_import_uncertain">Periksa daftar file</string>
+    <string name="jail_import_done">Selesai</string>
 </resources>

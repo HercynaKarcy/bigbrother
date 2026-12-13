@@ -23,8 +23,11 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -38,7 +41,9 @@ import li.mercury.bigbrother.core.data.repository.AppInfoRepository
 import li.mercury.bigbrother.core.data.repository.SandboxStorageRepository
 import li.mercury.bigbrother.core.data.toLoadFailure
 import li.mercury.bigbrother.core.model.AppInfo
+import li.mercury.bigbrother.core.model.ImportResult
 import li.mercury.bigbrother.core.model.LoadFailure
+import li.mercury.bigbrother.core.model.PickedDocument
 import li.mercury.bigbrother.core.model.SandboxFile
 import li.mercury.bigbrother.core.model.labelOrPackageName
 import li.mercury.bigbrother.core.model.userIdOf
@@ -72,6 +77,10 @@ data class SandboxFilesUiState(
     val truncated: Boolean = false,
     val omitted: Int = 0,
     val selected: Set<String> = emptySet(),
+    val canImport: Boolean = false,
+    val pending: List<PickedDocument> = emptyList(),
+    val importing: Boolean = false,
+    val completed: List<Pair<String, ImportResult>> = emptyList(),
     val loading: Boolean = true,
     val busy: Boolean = false,
     val failure: LoadFailure? = null,
@@ -118,7 +127,11 @@ class SandboxFilesViewModel @AssistedInject constructor(
         initial,
     )
 
+    private val currentUser = currentUserId
+    private var transfer: Job? = null
+
     fun refresh() {
+        if (state.value.busy) return
         viewModelScope.launch {
             try {
                 val info = appInfoRepository.getAppInfo(packageName)
@@ -132,6 +145,7 @@ class SandboxFilesViewModel @AssistedInject constructor(
                     current.copy(
                         info = info,
                         enabled = listing.enabled,
+                        canImport = canImport(listing),
                         files = listing.files,
                         totalBytes = listing.totalBytes,
                         truncated = listing.truncated,
@@ -144,6 +158,76 @@ class SandboxFilesViewModel @AssistedInject constructor(
             } catch (e: RecordsException) {
                 state.update { it.copy(loading = false, failure = e.toLoadFailure()) }
             }
+        }
+    }
+
+    private fun canImport(listing: li.mercury.bigbrother.core.model.SandboxStorageListing) = listing.canImport && listing.enabled && listing.installId.isNotBlank() && listing.installId == expectedInstallId &&
+        listing.uid == uid && listing.packageName == packageName && userIdOf(uid) == currentUser
+
+    private fun ready(): Boolean = with(state.value) {
+        canImport && !loading && failure == null && !busy && listingVerified && !selecting
+    }
+
+    fun pick(uris: List<String>) {
+        if (!ready() || uris.isEmpty()) return
+        if (uris.size > 32) {
+            state.update { it.copy(error = LoadFailure.Operation.COMMAND_FAILED) }
+            return
+        }
+        state.update { it.copy(busy = true, importing = true, pending = emptyList(), completed = emptyList(), error = null) }
+        transfer = viewModelScope.launch {
+            try {
+                val selection = uris.distinct().map { storageRepository.inspect(it) }
+                ensureActive()
+                state.update { it.copy(pending = selection, busy = false, importing = false) }
+            } catch (e: RecordsException) {
+                state.update { it.copy(error = e.toLoadFailure(), busy = false, importing = false) }
+            }
+        }
+    }
+
+    fun cancelImport() {
+        val job = transfer
+        if (state.value.importing && job != null) {
+            if (job.isCancelled) return
+            job.cancel()
+            viewModelScope.launch {
+                job.join()
+                if (transfer !== job) return@launch
+                state.update { it.copy(busy = false, importing = false, pending = emptyList()) }
+                refresh()
+            }
+        } else {
+            state.update { it.copy(pending = emptyList(), completed = emptyList()) }
+        }
+    }
+
+    fun confirmImport(names: List<String>) {
+        val documents = state.value.pending
+        val installation = expectedInstallId ?: return
+        if (!ready() || documents.isEmpty() || documents.size != names.size) return
+        if (!validImportNames(documents, names)) return
+        val files = documents.mapIndexed { index, doc -> PickedDocument(doc.uri, names[index], doc.size) }
+        state.update { it.copy(pending = emptyList(), busy = true, importing = true) }
+        transfer = viewModelScope.launch {
+            try {
+                for (file in files) {
+                    ensureActive()
+                    val result = try {
+                        storageRepository.importFile(uid, packageName, installation, file)
+                    } catch (e: CancellationException) {
+                        state.update { it.copy(completed = it.completed + (file.name to ImportResult.UNCERTAIN)) }
+                        throw e
+                    }
+                    state.update { it.copy(completed = it.completed + (file.name to result)) }
+                    ensureActive()
+                    if (result == ImportResult.UNCERTAIN) break
+                }
+            } catch (e: RecordsException) {
+                state.update { it.copy(error = e.toLoadFailure()) }
+            }
+            state.update { it.copy(busy = false, importing = false) }
+            refresh()
         }
     }
 
@@ -260,6 +344,7 @@ class SandboxFilesViewModel @AssistedInject constructor(
             state.update {
                 it.copy(
                     enabled = listing.enabled,
+                    canImport = canImport(listing),
                     files = listing.files,
                     totalBytes = listing.totalBytes,
                     truncated = listing.truncated,
@@ -292,6 +377,7 @@ class SandboxFilesViewModel @AssistedInject constructor(
             state.update {
                 it.copy(
                     enabled = listing.enabled,
+                    canImport = canImport(listing),
                     files = listing.files,
                     totalBytes = listing.totalBytes,
                     truncated = listing.truncated,
@@ -307,3 +393,6 @@ class SandboxFilesViewModel @AssistedInject constructor(
         }
     }
 }
+
+internal fun validImportNames(files: List<PickedDocument>, names: List<String>): Boolean = files.size == names.size && files.indices.all { files[it].accepts(names[it]) } &&
+    names.map { it.lowercase() }.distinct().size == names.size

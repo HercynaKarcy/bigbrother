@@ -350,4 +350,17 @@
     <plurals name="jail_storage_released_apps">
         <item quantity="other">%1$d ứng dụng</item>
     </plurals>
+    <string name="jail_add_files">Thêm tệp</string>
+    <string name="jail_import_to">Sao chép vào %1$s (%2$s)?</string>
+    <string name="jail_import_notice">Ứng dụng có thể giữ hoặc chia sẻ bản sao. Tệp được sao chép vào thư mục gốc của bộ nhớ cách ly. Các tệp hiện có được giữ nguyên.</string>
+    <string name="jail_import_name">Tên tệp</string>
+    <string name="jail_import_invalid">Dùng tên hợp lệ và tệp tối đa 2 GiB.</string>
+    <string name="jail_import_copy">Sao chép</string>
+    <string name="jail_import_cancel">Hủy</string>
+    <string name="jail_import_busy">Đang sao chép tệp</string>
+    <string name="jail_import_outcome">Kết quả nhập</string>
+    <string name="jail_import_copied">Đã sao chép</string>
+    <string name="jail_import_exists">Đã tồn tại</string>
+    <string name="jail_import_uncertain">Kiểm tra danh sách tệp</string>
+    <string name="jail_import_done">Xong</string>
 </resources>

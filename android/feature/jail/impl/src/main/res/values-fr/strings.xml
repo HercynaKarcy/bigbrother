@@ -415,4 +415,17 @@
         <item quantity="many">%1$d applications</item>
         <item quantity="other">%1$d applications</item>
     </plurals>
+    <string name="jail_add_files">Ajouter des fichiers</string>
+    <string name="jail_import_to">Copier vers %1$s (%2$s) ?</string>
+    <string name="jail_import_notice">L’appli peut conserver ou partager les copies. Les fichiers sont copiés à la racine du stockage isolé. Les fichiers existants sont conservés.</string>
+    <string name="jail_import_name">Nom du fichier</string>
+    <string name="jail_import_invalid">Utilisez des noms valides et des fichiers de 2 Gio maximum.</string>
+    <string name="jail_import_copy">Copier</string>
+    <string name="jail_import_cancel">Annuler</string>
+    <string name="jail_import_busy">Copie des fichiers</string>
+    <string name="jail_import_outcome">Résultat de l’importation</string>
+    <string name="jail_import_copied">Copié</string>
+    <string name="jail_import_exists">Existe déjà</string>
+    <string name="jail_import_uncertain">Vérifiez la liste des fichiers</string>
+    <string name="jail_import_done">Terminé</string>
 </resources>

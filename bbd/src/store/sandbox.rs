@@ -508,6 +508,20 @@ impl SandboxStore {
 }
 
 impl SandboxReader {
+    /// Exclude concurrent policy commits while publishing a completed file. The
+    /// connection has no write methods exposed and closes without any changes.
+    pub(crate) fn with_stable_settings<T>(
+        db: &Path,
+        publish: impl FnOnce(&Self) -> anyhow::Result<T>,
+    ) -> anyhow::Result<T> {
+        let conn = Connection::open_with_flags(
+            sandbox_path(db),
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE,
+        )?;
+        conn.execute_batch("BEGIN IMMEDIATE; PRAGMA query_only=ON")?;
+        publish(&Self { conn })
+    }
+
     /// Open the control-plane database read-only (`sandbox.db`, or an
     /// authoritative legacy v12–v15 `bb.db` prior to upgrade).
     pub fn open(telemetry_db: &Path) -> anyhow::Result<Self> {

@@ -353,6 +353,8 @@ enum SandboxCommand {
 
 #[derive(Subcommand)]
 enum StorageCommand {
+    /// Receive a framed document on stdin for a pinned, isolated app.
+    Import,
     /// File counts and sizes in isolated storage for every sandboxed or released app.
     Summary {
         /// Restrict to one Android user (default: every user).
@@ -503,6 +505,7 @@ fn sandbox_command(db: &Path, command: SandboxCommand, json: bool) -> anyhow::Re
 
 fn storage_command(db: &Path, command: StorageCommand, json: bool) -> anyhow::Result<()> {
     match command {
+        StorageCommand::Import => sandbox::storage::import_command(db),
         StorageCommand::Summary { user } => sandbox::storage::summary_command(db, user, json),
         StorageCommand::List {
             package,

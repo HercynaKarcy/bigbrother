@@ -818,3 +818,29 @@ them on the JVM, with the helper's own code on a model of Android:
 ```sh
 ./scripts/check-permissions.sh          # or the names of some cases
 ```
+
+## Adding documents
+
+The file browser sends selected documents from the current user to the
+root of an active app's isolated storage. Up to 32 documents can be selected
+and names can be edited before confirmation. The app receives copies and
+can change, keep or share them. It receives no picker grants. Apps that only
+look in MediaStore may never find files in this directory.
+
+`bbd sandbox storage import` runs as a separate CLI with a binary stdin
+pipe. All integers are unsigned 32-bit big endian. First come version 1,
+the length of a UTF-8 JSON header (at most 16 KiB), and the header with
+`uid`, `package`, `install_id`, `name` and optional byte count `size`.
+Each block starts with its length, up to 64 KiB. A zero length and stream
+EOF complete the transfer. The CLI rejects incomplete files, unexpected
+sizes, files above 2 GiB and insufficient free space.
+
+An unnamed temporary inode in the keeper directory is closed on failure.
+The CLI verifies the live single-package installation, session, storage
+policy and generation before publishing with a single no-replace link.
+An advisory lock serializes case-insensitive checks between importers.
+The sandbox database writer reservation covers only final validation and
+publication. Content is never passed to the daemon. Filesystems lacking
+unnamed temporary files or hard links cannot import. After the final frame,
+cancellation or an interrupted reply can leave a complete copy. Check
+the refreshed listing before repeating the operation.

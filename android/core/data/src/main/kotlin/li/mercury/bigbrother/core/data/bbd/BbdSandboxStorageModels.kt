@@ -72,6 +72,7 @@ internal fun BbdSandboxFile.asExternalModel(): SandboxFile = SandboxFile(
 )
 
 internal data class BbdSandboxStorageListing(
+    val canImport: Boolean = false,
     val uid: Int,
     val packageName: String,
     val installId: String,
@@ -83,6 +84,7 @@ internal data class BbdSandboxStorageListing(
 )
 
 internal fun BbdSandboxStorageListing.asExternalModel(): SandboxStorageListing = SandboxStorageListing(
+    canImport = canImport,
     uid = uid,
     packageName = packageName,
     enabled = enabled,

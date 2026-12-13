@@ -23,6 +23,8 @@ import li.mercury.bigbrother.core.data.RecordsException
 import li.mercury.bigbrother.core.data.bbd.BbdDataSource
 import li.mercury.bigbrother.core.data.bbd.asExternalModel
 import li.mercury.bigbrother.core.data.root.RootShell
+import li.mercury.bigbrother.core.model.ImportResult
+import li.mercury.bigbrother.core.model.PickedDocument
 import li.mercury.bigbrother.core.model.SandboxClearResult
 import li.mercury.bigbrother.core.model.SandboxExportResult
 import li.mercury.bigbrother.core.model.SandboxStorageListing
@@ -63,6 +65,9 @@ internal class RootMediaFileScanner @Inject constructor(
 
 /** Inspect, export and delete files stored in apps' isolated sandbox directories. */
 interface SandboxStorageRepository {
+    suspend fun inspect(uri: String): PickedDocument
+    suspend fun importFile(uid: Int, packageName: String, installId: String, document: PickedDocument): ImportResult
+
     /** Increments whenever an export or clear modifies isolated storage. */
     val revision: StateFlow<Long>
 
@@ -100,9 +105,21 @@ interface SandboxStorageRepository {
 internal class RootSandboxStorageRepository @Inject constructor(
     private val bbd: BbdDataSource,
     private val mediaScanner: MediaFileScanner,
+    private val picker: javax.inject.Provider<PickerDocuments>,
 ) : SandboxStorageRepository {
     private val _revision = MutableStateFlow(0L)
     override val revision: StateFlow<Long> = _revision.asStateFlow()
+
+    override suspend fun inspect(uri: String): PickedDocument = picker.get().inspect(uri)
+
+    override suspend fun importFile(uid: Int, packageName: String, installId: String, document: PickedDocument): ImportResult {
+        try {
+            return bbd.importSandboxFile(uid, packageName, installId, document) { picker.get().open(document) }
+        } finally {
+            // Cancellation after the final frame can race with a successful publication.
+            _revision.value++
+        }
+    }
 
     override suspend fun getSummary(userId: Int?): SandboxStorageSummary = bbd.getSandboxStorageSummary(userId).asExternalModel()
 

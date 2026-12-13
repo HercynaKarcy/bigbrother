@@ -573,4 +573,17 @@
         <item quantity="one">%1$d app</item>
         <item quantity="other">%1$d apps</item>
     </plurals>
+    <string name="jail_add_files">Add files</string>
+    <string name="jail_import_to">Copy to %1$s (%2$s)?</string>
+    <string name="jail_import_notice">The app can keep or share the copies. Files go to the top of its isolated storage. Existing files are kept.</string>
+    <string name="jail_import_name">File name</string>
+    <string name="jail_import_invalid">Use a valid file name and files up to 2 GiB.</string>
+    <string name="jail_import_copy">Copy</string>
+    <string name="jail_import_cancel">Cancel</string>
+    <string name="jail_import_busy">Copying documents</string>
+    <string name="jail_import_outcome">Files copied or skipped</string>
+    <string name="jail_import_copied">Copied</string>
+    <string name="jail_import_exists">Already exists</string>
+    <string name="jail_import_uncertain">Check the file list</string>
+    <string name="jail_import_done">Done</string>
 </resources>

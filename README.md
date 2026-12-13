@@ -218,7 +218,8 @@ device identifiers. Unselected apps are unaffected.
   browse files an isolated app saved, export or move them to `BigBrother/`
   folders in `Pictures`, `DCIM`, `Movies`, `Music`, or `Download`, or clear
   them. Released apps with leftover files remain accessible under **Jail ›
-  Global settings › Released apps' storage**.
+  Global settings › Released apps' storage**. In **Isolated storage**, tap **Add files** to
+  give the app copies of selected documents. The app may keep or share them.
 - **Personal data, sensors, and special access**: Returns empty results for
   contacts, messages and call log, calendar, clipboard and accounts, body
   sensors, and nearby devices. Location also supports **Approximate location**

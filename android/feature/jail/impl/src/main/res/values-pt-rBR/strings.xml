@@ -415,4 +415,17 @@
         <item quantity="many">%1$d apps</item>
         <item quantity="other">%1$d apps</item>
     </plurals>
+    <string name="jail_add_files">Adicionar arquivos</string>
+    <string name="jail_import_to">Copiar para %1$s (%2$s)?</string>
+    <string name="jail_import_notice">O app pode manter ou compartilhar as cópias. Os arquivos são copiados para a raiz do armazenamento isolado. Os arquivos existentes são mantidos.</string>
+    <string name="jail_import_name">Nome do arquivo</string>
+    <string name="jail_import_invalid">Use nomes válidos e arquivos de até 2 GiB.</string>
+    <string name="jail_import_copy">Copiar</string>
+    <string name="jail_import_cancel">Cancelar</string>
+    <string name="jail_import_busy">Copiando arquivos</string>
+    <string name="jail_import_outcome">Resultado da importação</string>
+    <string name="jail_import_copied">Copiado</string>
+    <string name="jail_import_exists">Já existe</string>
+    <string name="jail_import_uncertain">Verifique a lista de arquivos</string>
+    <string name="jail_import_done">Concluído</string>
 </resources>
