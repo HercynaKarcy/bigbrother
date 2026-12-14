@@ -150,8 +150,7 @@
     <string name="jail_item_messages_on_detail">Die Berechtigung wird als erteilt angezeigt. Abfragen zu Nachrichten und zur Anrufliste liefern keine Daten.</string>
     <string name="jail_item_calendar_on">Leerer Kalender</string>
     <string name="jail_item_calendar_on_detail">Die Berechtigung wird als erteilt angezeigt. Kalenderabfragen liefern keine Daten.</string>
-    <string name="jail_item_clipboard_accounts_on">Leer</string>
-    <string name="jail_item_clipboard_accounts_on_detail">Die Zwischenablage und die Kontoliste sind leer.</string>
+    <string name="jail_item_clipboard_on">Leer</string>
     <string name="jail_item_location_on">Kein Standort</string>
     <string name="jail_item_location_on_detail">Die Berechtigung wird als erteilt angezeigt. Der Standort ist nicht verfügbar.</string>
     <string name="jail_item_camera_on">Nicht verfügbar</string>
@@ -382,4 +381,26 @@
         <item quantity="one">%1$d App</item>
         <item quantity="other">%1$d Apps</item>
     </plurals>
+    <string name="jail_item_clipboard_on_detail">Die Zwischenablage erscheint leer.</string>
+    <string name="jail_item_accounts_on_detail">Die Kontoliste erscheint leer.</string>
+    <string name="jail_mode_ask">Jedes Mal fragen</string>
+    <string name="jail_ask_unavailable">Nachfragen nicht verfügbar. Android entscheidet.</string>
+    <string name="jail_add_files">Dateien hinzufügen</string>
+    <string name="jail_import_to">Nach %1$s (%2$s) kopieren?</string>
+    <string name="jail_import_notice">Die App kann Kopien behalten oder teilen. Die Dateien werden im Hauptverzeichnis des isolierten Speichers abgelegt. Vorhandene Dateien bleiben erhalten.</string>
+    <string name="jail_import_name">Dateiname</string>
+    <string name="jail_import_invalid">Gültige Namen verwenden. Höchstens 2 GiB pro Datei.</string>
+    <string name="jail_import_copy">Kopieren</string>
+    <string name="jail_import_cancel">Abbrechen</string>
+    <string name="jail_import_busy">Dateien werden kopiert</string>
+    <string name="jail_import_outcome">Importergebnis</string>
+    <string name="jail_import_copied">Kopiert</string>
+    <string name="jail_import_exists">Bereits vorhanden</string>
+    <string name="jail_import_uncertain">Dateiliste prüfen</string>
+    <string name="jail_import_done">Fertig</string>
+    <string name="jail_mode_ask_detail">Kurzer Klartext wird angezeigt. Die App wartet bis zu 15 Sekunden. Danach wird die Anfrage abgelehnt. Erneut antippen, um die Auswahl zu löschen. Bei Ausfall entscheidet Android.</string>
+    <string name="jail_clipboard_timed_allow">Vorübergehend erlaubt</string>
+    <string name="jail_clipboard_timed_deny">Vorübergehend abgelehnt</string>
+    <string name="jail_clipboard_always_allow">Immer erlauben</string>
+    <string name="jail_clipboard_always_deny">Immer ablehnen</string>
 </resources>

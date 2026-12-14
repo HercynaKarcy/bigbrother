@@ -110,7 +110,8 @@ using the app" does:
 | `contacts` | No contacts | off, on |
 | `messages` | No messages or call log | off, on |
 | `calendar` | No calendar | off, on |
-| `clipboard_accounts` | An empty clipboard, no accounts | off, on |
+| `clipboard` | An empty clipboard | off, on, ask (per app) |
+| `accounts` | No accounts | off, on |
 | `location` | No location; with coarse, an approximate one only, as with precise location turned off | off, on, coarse, foreground |
 | `camera` | No camera image | off, on, foreground |
 | `microphone` | Silence; the sound of other apps and of calls cannot be recorded | off, on, foreground |
@@ -557,14 +558,14 @@ not hold them:
 | `device_ids` | `READ_PRIVILEGED_PHONE_STATE` | The phone's identifiers, its number, the SIM cards' details |
 | `device_ids` | `LOCAL_MAC_ADDRESS` | The device's Wi-Fi and Bluetooth MAC addresses |
 | `installed_apps` | `READ_NETWORK_USAGE_HISTORY` | The network use of every app |
-| `clipboard_accounts` | `GET_ACCOUNTS_PRIVILEGED` | The accounts of every app |
+| `accounts` | `GET_ACCOUNTS_PRIVILEGED` | The accounts of every app |
 | `microphone` | `CAPTURE_AUDIO_OUTPUT`, `CAPTURE_MEDIA_OUTPUT`, `CAPTURE_VOICE_COMMUNICATION_OUTPUT`, `CALL_AUDIO_INTERCEPTION` | The sound other apps play and that of calls, which needs no microphone app op |
 | `microphone` | `CAPTURE_AUDIO_HOTWORD` | The microphone for hotwords, under an app op of its own |
 | `screen_content` | `CAPTURE_VIDEO_OUTPUT`, `CAPTURE_SECURE_VIDEO_OUTPUT`, `ADD_MIRROR_DISPLAY` | A copy of the screen on a virtual display, secure windows too |
 | `screen_content` | `MANAGE_MEDIA_PROJECTION` | Screen capture it grants itself, with no consent asked |
 | `screen_content` | `READ_FRAME_BUFFER` | Screenshots of the screen and of recent tasks |
 | `installed_apps`, `location`, `notification_content` | `READ_LOGS`, `READ_DROPBOX_DATA` | Every app's log, and the system's reports of what crashed or stopped answering (DropBox): the apps run, the notifications posted, the places |
-| `installed_apps`, `location`, `notification_content`, `clipboard_accounts`, `device_ids`, `nearby_devices`, `screen_content` | `DUMP` | The system services' dumps (`dumpsys`): the apps and their use, the last locations, the notifications, the accounts, the identifiers, the devices nearby, the windows and what they show |
+| `installed_apps`, `location`, `notification_content`, `accounts`, `clipboard`, `device_ids`, `nearby_devices`, `screen_content` | `DUMP` | The system services' dumps (`dumpsys`): the apps and their use, the last locations, the notifications, the accounts, the identifiers, the devices nearby, the windows and what they show |
 
 The microphone's are withheld in the foreground too: none of these asks
 whether the app is in the foreground. `DUMP` stays withheld while any of
@@ -700,9 +701,10 @@ grants count again once `storage` is off or the app leaves the sandbox; none
 is removed. Going by when a grant was persisted would not do: the app can
 persist one again at any time.
 
-The daemon lists the uids with `device_ids`, `installed_apps`, `storage` or
-`clipboard_accounts` on in `/data/system/big_brother_sandbox`. An `items`
-line names the first three that are on, `none` if none is; a uid without
+The daemon lists the uids with hook items or withheld permissions in
+`/data/system/big_brother_sandbox`. The `items` line names active
+`device_ids`, `installed_apps`, `storage` and `clipboard` (only for
+`ask`), or `none` for an empty list. A uid without
 one has `device_ids` and `installed_apps`. A `withhold` line names the
 permissions its items withhold: those of the table above, and with
 `device_ids` the advertising ID's, `com.google.android.gms.permission.AD_ID`;
@@ -818,3 +820,95 @@ them on the JVM, with the helper's own code on a model of Android:
 ```sh
 ./scripts/check-permissions.sh          # or the names of some cases
 ```
+
+## Clipboard consent
+
+The old `clipboard_accounts` setting initializes both `clipboard` and
+`accounts` on read, including global settings. Saving writes separate
+settings. Blocking still holds the clipboard AppOp. Asking restores its
+saved mode through the existing guard. An independent Android denial stays
+in force. No per-read change affects other calls or account permissions.
+
+On Android 16 (API 36), a single-package app on user 0 can use
+`bbd sandbox set com.example.app clipboard=ask`. The hook checks its
+verified list, caller, user, default device, lock screen, focus and native
+presence check. Supported content is one plain String of 1–512 UTF-16
+units with no sensitive marking, rich content, URI, intent or unknown
+extras. Presence probes return only a generic description. Nothing is
+written to the clipboard. Clipboard writers are unaffected.
+
+The dialog runs on a dedicated looper. It displays the package and
+requested text immediately and defaults to one read. The hook allows
+two seconds for setup. Opening the dialog starts a 15-second countdown
+for the user. A tap on Allow within that time resumes the original call
+without a second deadline. A busy, denied, expired or unsupported read
+returns empty. A synchronous read can stall an app or cause an ANR on its
+main thread.
+
+Only one caller can wait for a decision. Remembered decisions for other
+apps take no waiting slot. The caller waits outside both the consent
+monitor and the system clipboard lock. A new primary clip, a change of
+the requesting installation or a reset of its Ask setting invalidates
+the question. Updating another app does not. The original read runs once
+on approval. Under the Android 16 ClipboardService lock the active-owner
+check binds the approval to the previewed clip and recipient before any
+URI grant. The app receives a fresh plain-text copy and can retain it.
+
+The secure touch window covers the display without taking input focus.
+A focusable dialog would require an app waiting on its main thread to
+acknowledge a focus change. The duration controls stay in the same window.
+Screen lock, loss of foreground eligibility and Back dismiss the question.
+The optional Back callbacks use the system navigation action and leave
+input handling to Android. A callback from an earlier window cannot
+cancel its replacement. On devices missing those callbacks, use the
+on-screen buttons to answer.
+
+Allow and Deny can apply once, for 1, 5, 10, 30 or 60 minutes, or until
+revoked. Silence, dismissal and an unsuccessful delivery never save a grant.
+A remembered answer covers later eligible plain text, even if the contents
+change. Every allowed read still checks the foreground caller, unlocked
+device, content type, native access and clipboard identity. Temporary
+answers use elapsed time and expire on reboot. Repeated use never extends
+the deadline.
+
+When Ask is selected, including a second tap, or the app reenters Jail,
+the daemon creates a new random key. It stores this key with the app’s
+settings and publishes an `ask <uid> <key>` line in the verified list.
+Only the sandbox worker reads and saves permanent answers in `big_brother_hook/clipboard`
+under the system directory, with just the uid, key and decision. It
+restores only matching keys. A late disk read cannot overwrite a newer
+decision. A changed installation or key takes priority even if the original
+read has just completed. The live hook status includes
+`clipboard_choice=<uid> <allow|deny> <elapsed deadline in ms>`. Zero
+means until revoked. The app displays the active decision in Jail.
+
+The hook depends on private Android 16 methods. Incompatible, missing or
+failed hooks leave reads to Android and are reported in Jail. A transient
+window error denies that request. Repeated display failures degrade the hook.
+This is an optional control. Use the default block mode for a standing denial.
+
+## Adding documents
+
+The file browser sends selected documents from the current user to the
+root of an active app's isolated storage. Up to 32 documents can be selected
+and names can be edited before confirmation. The app receives copies and
+can change, keep or share them. It receives no picker grants. Apps that only
+look in MediaStore may never find files in this directory.
+
+`bbd sandbox storage import` runs as a separate CLI with a binary stdin
+pipe. All integers are unsigned 32-bit big endian. First come version 1,
+the length of a UTF-8 JSON header (at most 16 KiB), and the header with
+`uid`, `package`, `install_id`, `name` and optional byte count `size`.
+Each block starts with its length, up to 64 KiB. A zero length and stream
+EOF complete the transfer. The CLI rejects incomplete files, unexpected
+sizes, files above 2 GiB and insufficient free space.
+
+An unnamed temporary inode in the keeper directory is closed on failure.
+The CLI verifies the live single-package installation, session, storage
+policy and generation before publishing with a single no-replace link.
+An advisory lock serializes case-insensitive checks between importers.
+The sandbox database writer reservation covers only final validation and
+publication. Content is never passed to the daemon. Filesystems lacking
+unnamed temporary files or hard links cannot import. After the final frame,
+cancellation or an interrupted reply can leave a complete copy. Check
+the refreshed listing before repeating the operation.

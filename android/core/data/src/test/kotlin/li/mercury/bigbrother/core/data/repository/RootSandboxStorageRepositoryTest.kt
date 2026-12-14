@@ -56,7 +56,7 @@ class RootSandboxStorageRepositoryTest {
             )
         }
 
-        val repo = RootSandboxStorageRepository(bbd, scanner)
+        val repo = RootSandboxStorageRepository(bbd, scanner) { error("Unexpected picker") }
         assertEquals(0L, repo.revision.value)
         val result = repo.exportFiles(uid = 1_010_123, packageName = "com.example.app", paths = null, move = true, installId = "id-1")
 
@@ -92,7 +92,7 @@ class RootSandboxStorageRepositoryTest {
             )
         }
 
-        val repo = RootSandboxStorageRepository(bbd, scanner)
+        val repo = RootSandboxStorageRepository(bbd, scanner) { error("Unexpected picker") }
         repo.exportFiles(uid = 10123, packageName = "com.example.app", paths = null, move = false)
 
         assertTrue(scannedUsers.isEmpty())

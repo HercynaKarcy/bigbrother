@@ -93,6 +93,28 @@ class SandboxListTest {
     }
 
     @Test
+    fun givenPendingConsent_whenTheListIsRebuilt_thenVerifyOwnersAndCompareOnlyTheAskingInstallation() {
+        var checks = 0
+        val list = list { checks++ }
+        val policy = "# rev1\nowner 10205 com.example.reader 10 20\n10205 0000000000000001\nitems 10205 clipboard\n"
+        write(policy)
+        list.reload()
+        val first = checkNotNull(list.snapshot.clipboard(10205))
+        list.reload()
+        assertEquals(first, list.snapshot.clipboard(10205))
+        write(policy.replace("rev1", "rev2") + "10206 0000000000000002\n")
+        list.reload()
+        assertEquals(first, list.snapshot.clipboard(10205))
+        write(policy.replace("10 20", "10 21"))
+        list.reload()
+        assertFalse(first == list.snapshot.clipboard(10205))
+        write(policy.replace("clipboard", "none"))
+        list.reload()
+        assertNull(list.snapshot.clipboard(10205))
+        assertEquals(5, checks)
+    }
+
+    @Test
     fun givenReplacement_whenReloaded_thenNewRevisionAndIdPublishedTogether() {
         write("# abc\n10205 0000000000000001\n")
         val list = list()

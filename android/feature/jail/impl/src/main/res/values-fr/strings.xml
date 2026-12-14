@@ -160,8 +160,7 @@
     <string name="jail_item_messages_on_detail">L’autorisation est affichée comme accordée, mais les requêtes de messages et de journaux d’appels ne renvoient aucune donnée.</string>
     <string name="jail_item_calendar_on">Calendrier vide</string>
     <string name="jail_item_calendar_on_detail">L’autorisation est affichée comme accordée, mais les requêtes d’agenda ne renvoient aucune donnée.</string>
-    <string name="jail_item_clipboard_accounts_on">Vide</string>
-    <string name="jail_item_clipboard_accounts_on_detail">Le presse-papiers et la liste des comptes sont vides.</string>
+    <string name="jail_item_clipboard_on">Vide</string>
     <string name="jail_item_location_on">Aucune position</string>
     <string name="jail_item_location_on_detail">L’autorisation est affichée comme accordée, mais aucune position n’est disponible.</string>
     <string name="jail_item_camera_on">Indisponible</string>
@@ -415,4 +414,26 @@
         <item quantity="many">%1$d applications</item>
         <item quantity="other">%1$d applications</item>
     </plurals>
+    <string name="jail_item_clipboard_on_detail">Le presse-papiers semble vide.</string>
+    <string name="jail_item_accounts_on_detail">La liste des comptes semble vide.</string>
+    <string name="jail_mode_ask">Toujours demander</string>
+    <string name="jail_ask_unavailable">Demande indisponible. Android décide.</string>
+    <string name="jail_add_files">Ajouter des fichiers</string>
+    <string name="jail_import_to">Copier vers %1$s (%2$s) ?</string>
+    <string name="jail_import_notice">L’appli peut conserver ou partager les copies. Les fichiers sont copiés à la racine du stockage isolé. Les fichiers existants sont conservés.</string>
+    <string name="jail_import_name">Nom du fichier</string>
+    <string name="jail_import_invalid">Utilisez des noms valides et des fichiers de 2 Gio maximum.</string>
+    <string name="jail_import_copy">Copier</string>
+    <string name="jail_import_cancel">Annuler</string>
+    <string name="jail_import_busy">Copie des fichiers</string>
+    <string name="jail_import_outcome">Résultat de l’importation</string>
+    <string name="jail_import_copied">Copié</string>
+    <string name="jail_import_exists">Existe déjà</string>
+    <string name="jail_import_uncertain">Vérifiez la liste des fichiers</string>
+    <string name="jail_import_done">Terminé</string>
+    <string name="jail_mode_ask_detail">Affiche le texte brut court. L’application peut attendre 15 secondes. Passé ce délai, la lecture est refusée. Appuyez à nouveau pour effacer le choix. En cas d’échec, Android décide.</string>
+    <string name="jail_clipboard_timed_allow">Autorisé temporairement</string>
+    <string name="jail_clipboard_timed_deny">Refusé temporairement</string>
+    <string name="jail_clipboard_always_allow">Toujours autoriser</string>
+    <string name="jail_clipboard_always_deny">Toujours refuser</string>
 </resources>

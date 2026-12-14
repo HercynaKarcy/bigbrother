@@ -83,6 +83,7 @@ import li.mercury.bigbrother.core.designsystem.component.segmentCornerSize
 import li.mercury.bigbrother.core.designsystem.component.segmentShape
 import li.mercury.bigbrother.core.designsystem.icon.CageIcons
 import li.mercury.bigbrother.core.model.AppInfo
+import li.mercury.bigbrother.core.model.ClipboardDecision
 import li.mercury.bigbrother.core.model.SandboxHookState
 import li.mercury.bigbrother.core.model.SandboxItem
 import li.mercury.bigbrother.core.model.SandboxMode
@@ -206,8 +207,10 @@ internal fun ItemRow(
     hookHealth: Map<SandboxPart, SandboxHookState> = emptyMap(),
     recentAccessAt: Long? = null,
     nowMillis: Long = LocalWallClock.current.millis(),
+    canAsk: Boolean = false,
+    decision: ClipboardDecision? = null,
 ) {
-    val onModes = item.availableModes(mode).filter { it.isOn }
+    val onModes = item.availableModes(mode, canAsk = canAsk).filter { it.isOn }
     val expandable = item.explained || resetTo != null
     val open = expanded && expandable
     val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
@@ -228,6 +231,7 @@ internal fun ItemRow(
                     title = title,
                     mode = mode,
                     tagged = resetTo != null,
+                    decision = decision,
                     unmet = unmet,
                     expanded = expanded.takeIf { expandable },
                     appOpsChecking = appOpsChecking,
@@ -266,6 +270,7 @@ private fun RowScope.ItemRowHeader(
     title: String,
     mode: SandboxMode,
     tagged: Boolean,
+    decision: ClipboardDecision?,
     unmet: Set<SandboxPart>,
     expanded: Boolean?,
     appOpsChecking: Boolean,
@@ -299,20 +304,12 @@ private fun RowScope.ItemRowHeader(
             val checking = appOpsChecking && unmet == setOf(SandboxPart.APP_OPS) && mode.isOn
             val unsupportedMode = inEffect && !isModeSupported(mode)
             val status = when {
+                unsupportedMode && mode == SandboxMode.ASK -> stringResource(R.string.jail_ask_unavailable)
                 unsupportedMode -> stringResource(R.string.jail_mode_selected_photos_unsupported)
-
+                inEffect && mode == SandboxMode.ASK && decision != null -> clipboardStatus(decision)
                 inEffect -> modeLabel(item, mode)
-
                 checking -> stringResource(li.mercury.bigbrother.core.ui.R.string.jail_checking_app_ops)
-
-                else -> {
-                    val reason = stringResource(notInEffect(item, unmet, hookHealth))
-                    if (SandboxPart.MOUNT_LAUNCH_REFUSED in unmet) {
-                        stringResource(R.string.jail_mount_launch_refused, reason)
-                    } else {
-                        reason
-                    }
-                }
+                else -> unmetItemReason(item, unmet, hookHealth)
             }
             val color = if ((inEffect && !unsupportedMode) || checking) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
             // The tag leads the status line, so that it never pushes the title onto another line.

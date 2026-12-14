@@ -150,6 +150,13 @@ class SandboxRulesTest {
                     ownAndroidId = "device_ids" in parts,
                     hidesApps = "installed_apps" in parts,
                     isolatesStorage = "storage" in parts,
+                    clipboard = if ("clipboard" in parts) {
+                        val uid = parts[0].toInt()
+                        val key = parts.firstOrNull { it.startsWith("ask=") }?.let { ClipboardKey(uid, it.substringAfter('=')) }
+                        ClipboardPolicy(uid, null, key)
+                    } else {
+                        null
+                    },
                     // A permission has dots and an app op a colon, an item neither.
                     withheldPermissions = parts.drop(2).filter { '.' in it || ':' in it }.toSet(),
                 )
@@ -169,6 +176,8 @@ class SandboxRulesTest {
                 "android_id",
                 "app_list",
                 "uri_grants",
+                "clipboard",
+                "choice",
                 "ad_id",
                 "permissions",
                 "legacy_access",
@@ -189,6 +198,7 @@ class SandboxRulesTest {
                 androidId = writtenState(case.line, "android_id"),
                 appList = writtenState(case.line, "app_list"),
                 uriGrants = writtenState(case.line, "uri_grants"),
+                clipboard = writtenState(case.line, "clipboard"),
                 adId = writtenState(case.line, "ad_id"),
                 permissions = writtenState(case.line, "permissions"),
                 legacyAccess = writtenState(case.line, "legacy_access"),
@@ -201,7 +211,15 @@ class SandboxRulesTest {
                 kept = case.get("kept")?.split(';')?.map(::keptAnswer).orEmpty(),
                 bootId = case.get("boot")!!,
             )
-            assertEquals(case.line, text)
+            val decisions = ClipboardConsent { 1L }
+            case.get("choice")?.let { line ->
+                val (uid, action, deadline) = line.split(' ')
+                val key = ClipboardKey(uid.toInt(), "a".repeat(32))
+                val entry = SandboxedUid("id", clipboard = ClipboardPolicy(key.uid, null, key))
+                val snapshot = SandboxList.Snapshot(mapOf(key.uid to entry), readable = true)
+                decisions.replace(snapshot, mapOf(key to ClipboardChoice(action == "allow", deadline.toLong())))
+            }
+            assertEquals(case.line, text + decisions.choiceStatus())
         }
     }
 

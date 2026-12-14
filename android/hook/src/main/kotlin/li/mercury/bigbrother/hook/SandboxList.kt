@@ -41,6 +41,8 @@ internal class SandboxList(
         /** The permissions withheld from each uid of [entries]. */
         val withheldByUid: Map<Int, Set<String>> get() = entries.mapValues { it.value.withheldPermissions }
 
+        fun clipboard(uid: Int): ClipboardPolicy? = if (readable) entries[uid]?.clipboard else null
+
         fun withholds(uid: Int, permission: String): Boolean = entries[uid]?.withheldPermissions?.contains(permission) == true
 
         /** The permissions withheld from [uid]. */

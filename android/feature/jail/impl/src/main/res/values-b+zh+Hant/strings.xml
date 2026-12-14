@@ -140,8 +140,7 @@
     <string name="jail_item_messages_on_detail">權限顯示為已授予，但簡訊和通話記錄查詢傳回空結果。</string>
     <string name="jail_item_calendar_on">空日曆</string>
     <string name="jail_item_calendar_on_detail">權限顯示為已授予，但日曆查詢傳回空結果。</string>
-    <string name="jail_item_clipboard_accounts_on">空</string>
-    <string name="jail_item_clipboard_accounts_on_detail">剪貼簿和帳戶清單均為空白。</string>
+    <string name="jail_item_clipboard_on">空</string>
     <string name="jail_item_location_on">不提供位置</string>
     <string name="jail_item_location_on_detail">權限顯示為已授予，但無法取得位置。</string>
     <string name="jail_item_camera_on">無法使用</string>
@@ -350,4 +349,26 @@
     <plurals name="jail_storage_released_apps">
         <item quantity="other">%1$d 個應用程式</item>
     </plurals>
+    <string name="jail_item_clipboard_on_detail">剪貼簿顯示為空白。</string>
+    <string name="jail_item_accounts_on_detail">帳戶清單顯示為空白。</string>
+    <string name="jail_mode_ask">每次詢問</string>
+    <string name="jail_ask_unavailable">無法詢問，依 Android 規則處理。</string>
+    <string name="jail_add_files">新增檔案</string>
+    <string name="jail_import_to">複製到 %1$s（%2$s）？</string>
+    <string name="jail_import_notice">應用程式可以保留或分享副本。檔案將複製到隔離儲存空間根目錄，現有檔案會保留。</string>
+    <string name="jail_import_name">檔案名稱</string>
+    <string name="jail_import_invalid">請使用有效的檔名，每個檔案不能超過 2 GiB。</string>
+    <string name="jail_import_copy">複製</string>
+    <string name="jail_import_cancel">取消</string>
+    <string name="jail_import_busy">正在複製檔案</string>
+    <string name="jail_import_outcome">匯入結果</string>
+    <string name="jail_import_copied">已複製</string>
+    <string name="jail_import_exists">檔案已存在</string>
+    <string name="jail_import_uncertain">請檢查檔案清單</string>
+    <string name="jail_import_done">完成</string>
+    <string name="jail_mode_ask_detail">直接顯示短純文字。應用程式可能暫停 15 秒，逾時拒絕這次讀取。再次點選「每次詢問」可清除選擇。模組失效時由系統決定。</string>
+    <string name="jail_clipboard_timed_allow">暫時允許</string>
+    <string name="jail_clipboard_timed_deny">暫時拒絕</string>
+    <string name="jail_clipboard_always_allow">一律允許</string>
+    <string name="jail_clipboard_always_deny">一律拒絕</string>
 </resources>

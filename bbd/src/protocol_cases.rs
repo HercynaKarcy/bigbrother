@@ -163,6 +163,8 @@ pub fn sandbox_status() -> Vec<Case> {
             "android_id",
             "app_list",
             "uri_grants",
+            "clipboard",
+            "choice",
             "ad_id",
             "audio_answers",
             "projection",

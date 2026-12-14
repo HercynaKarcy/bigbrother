@@ -49,7 +49,7 @@ SANDBOX_ENTRIES="Android DCIM Documents Download Movies Music Pictures"
 max_hold_us=20000
 # Every item of the sandbox (`bbd/src/sandbox/items.rs`), each set to on,
 # back to the global settings, or off but for device_ids.
-ITEMS="storage cpu_info contacts messages calendar clipboard_accounts location camera microphone
+ITEMS="storage cpu_info contacts messages calendar accounts clipboard location camera microphone
 body_sensors device_ids installed_apps nearby_devices notification_content screen_content"
 ALL_ON="" ALL_GLOBAL="" ONLY_IDS=""
 for item in $ITEMS; do
@@ -82,7 +82,8 @@ declare -A ITEM_OPS=(
     [contacts]="android:read_contacts android:write_contacts"
     [messages]="android:read_sms android:receive_sms android:read_call_log"
     [calendar]="android:read_calendar android:write_calendar"
-    [clipboard_accounts]="android:read_clipboard android:get_accounts"
+    [accounts]="android:get_accounts"
+    [clipboard]="android:read_clipboard"
     [location]="android:coarse_location android:fine_location android:wifi_scan"
     [camera]="android:camera"
     [microphone]="android:record_audio"

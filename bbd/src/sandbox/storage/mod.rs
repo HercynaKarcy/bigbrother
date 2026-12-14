@@ -19,6 +19,7 @@
 
 mod clear;
 mod export;
+mod import;
 mod scan;
 #[cfg(test)]
 mod tests;
@@ -42,6 +43,7 @@ use super::dirs::{self, SandboxDir};
 
 pub use clear::ClearResult;
 pub use export::ExportResult;
+pub use import::import_command;
 pub use scan::StorageFile;
 
 const USER_DE_ROOT: &str = "/data/user_de";
@@ -74,6 +76,7 @@ pub struct AppStorageSummary {
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct StorageListing {
+    pub can_import: bool,
     pub uid: u32,
     pub package: String,
     pub install_id: String,
@@ -419,6 +422,7 @@ pub(crate) fn list(
     let media = media_for(user);
     let Some((sandbox, _)) = open_unlocked(&media, keeper, &entry, is_locked)? else {
         return Ok(StorageListing {
+            can_import: false,
             uid: entry.uid,
             package: entry.package,
             install_id: entry.install_id,
@@ -430,7 +434,20 @@ pub(crate) fn list(
         });
     };
     let scan = scan::scan_sandbox(&sandbox).context("listing isolated storage")?;
+    let can_import = entry.package == package
+        && import::available(reader, &entry)?
+        && user_data.is_some_and(|root| {
+            let installation = if root == Path::new(USER_DE_ROOT) {
+                Path::new(import::INSTALL_ROOT)
+            } else {
+                root
+            };
+            // A missing or unreadable cookie makes this a read-only listing.
+            dirs::matches_install(installation, package, entry.uid, &entry.install_id)
+                .unwrap_or(false)
+        });
     Ok(StorageListing {
+        can_import,
         uid: entry.uid,
         package: entry.package,
         install_id: entry.install_id,

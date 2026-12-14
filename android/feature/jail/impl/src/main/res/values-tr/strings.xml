@@ -150,8 +150,7 @@
     <string name="jail_item_messages_on_detail">İzin verilmiş olarak görünür, ancak mesaj ve arama kaydı sorguları veri döndürmez.</string>
     <string name="jail_item_calendar_on">Boş takvim</string>
     <string name="jail_item_calendar_on_detail">İzin verilmiş olarak görünür, ancak takvim sorguları veri döndürmez.</string>
-    <string name="jail_item_clipboard_accounts_on">Boş</string>
-    <string name="jail_item_clipboard_accounts_on_detail">Pano ve hesap listesi boş.</string>
+    <string name="jail_item_clipboard_on">Boş</string>
     <string name="jail_item_location_on">Konum yok</string>
     <string name="jail_item_location_on_detail">İzin verilmiş olarak görünür, ancak konum bilgisi kullanılamaz.</string>
     <string name="jail_item_camera_on">Kullanılamıyor</string>
@@ -382,4 +381,26 @@
         <item quantity="one">%1$d uygulama</item>
         <item quantity="other">%1$d uygulama</item>
     </plurals>
+    <string name="jail_item_clipboard_on_detail">Pano boş görünür.</string>
+    <string name="jail_item_accounts_on_detail">Hesap listesi boş görünür.</string>
+    <string name="jail_mode_ask">Her seferinde sor</string>
+    <string name="jail_ask_unavailable">Sorma kullanılamıyor. Android kuralları geçerlidir.</string>
+    <string name="jail_add_files">Dosya ekle</string>
+    <string name="jail_import_to">%1$s (%2$s) uygulamasına kopyalansın mı?</string>
+    <string name="jail_import_notice">Uygulama kopyaları saklayabilir veya paylaşabilir. Dosyalar yalıtılmış depolamanın kök dizinine kopyalanır. Mevcut dosyalar korunur.</string>
+    <string name="jail_import_name">Dosya adı</string>
+    <string name="jail_import_invalid">Geçerli adlar ve en fazla 2 GiB boyutunda dosyalar kullanın.</string>
+    <string name="jail_import_copy">Kopyala</string>
+    <string name="jail_import_cancel">İptal</string>
+    <string name="jail_import_busy">Dosyalar kopyalanıyor</string>
+    <string name="jail_import_outcome">İçe aktarma sonucu</string>
+    <string name="jail_import_copied">Kopyalandı</string>
+    <string name="jail_import_exists">Zaten var</string>
+    <string name="jail_import_uncertain">Dosya listesini kontrol edin</string>
+    <string name="jail_import_done">Bitti</string>
+    <string name="jail_mode_ask_detail">Kısa düz metni gösterir. Uygulama 15 saniye bekleyebilir. Süre dolunca istek reddedilir. Seçimi silmek için tekrar dokunun. Hata durumunda Android karar verir.</string>
+    <string name="jail_clipboard_timed_allow">Geçici olarak izin verildi</string>
+    <string name="jail_clipboard_timed_deny">Geçici olarak reddedildi</string>
+    <string name="jail_clipboard_always_allow">Her zaman izin ver</string>
+    <string name="jail_clipboard_always_deny">Her zaman reddet</string>
 </resources>

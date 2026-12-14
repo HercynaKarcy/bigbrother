@@ -352,6 +352,7 @@ mod tests {
                 hook_health: Default::default(),
                 apps: vec![
                     ListedApp {
+                        clipboard_choice: None,
                         uid: 10100,
                         package: "com.app".into(),
                         install_id: String::new(),
@@ -367,6 +368,7 @@ mod tests {
                         auto_isolated_at: None,
                     },
                     ListedApp {
+                        clipboard_choice: None,
                         uid: 10200,
                         package: "com.shared.one".into(),
                         install_id: String::new(),

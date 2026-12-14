@@ -1033,3 +1033,72 @@ fn export_preserves_partial_counts_when_later_file_fails() {
     );
     assert!(sandbox.join("Download/fail.txt").exists());
 }
+
+#[test]
+fn imports_only_complete_files_without_overwriting_or_following_links() {
+    let fixture = StorageFixture::new("import");
+    let path = fixture.add_entry("com.example.app", true, "cookie");
+    let dir = Dir::open(&path).unwrap();
+    let parent = Dir::open(path.parent().unwrap()).unwrap();
+    let mut file = import::temporary(&parent).unwrap();
+    assert!(import::copy(&b"\0\0\0\x03ab"[..], &mut file, None, &path).is_err());
+    assert!(!path.join("demo.txt").exists());
+    drop(file);
+    let mut file = import::temporary(&parent).unwrap();
+    let input = b"\0\0\0\x03a\0b\0\0\0\0";
+    assert!(import::copy(&input[..], &mut Vec::new(), Some(4), &path).is_err());
+    assert!(import::copy(&input[..10], &mut Vec::new(), None, &path).is_err());
+    assert!(import::copy(&b"\0\x02\0\0"[..], &mut Vec::new(), None, &path).is_err());
+    assert_eq!(
+        import::copy(&input[..], &mut file, Some(3), &path).unwrap(),
+        3
+    );
+    assert_eq!(
+        import::copy(&b"\0\0\0\0"[..], &mut Vec::new(), Some(0), &path).unwrap(),
+        0
+    );
+    std::os::unix::fs::symlink(fixture.dir.join("outside"), path.join("link")).unwrap();
+    assert!(import::publish(&file, &dir, "link").is_err());
+    assert!(!fixture.dir.join("outside").exists());
+    import::publish(&file, &dir, "demo.txt").unwrap();
+    let other = import::temporary(&parent).unwrap();
+    assert!(import::publish(&other, &dir, "demo.txt").is_err());
+    assert_eq!(fs::read(path.join("demo.txt")).unwrap(), b"a\0b");
+    for invalid in [
+        "",
+        "Android",
+        "..",
+        "/tmp/name",
+        "dir/file",
+        "x\\y",
+        ".hidden",
+        "a\u{202e}b",
+        "a\n",
+        "test.",
+    ] {
+        assert!(import::validate_name(invalid).is_err());
+    }
+}
+
+#[test]
+fn imports_require_the_active_generation_and_isolated_storage_at_publication() {
+    let f = StorageFixture::new("import-release");
+    f.add_entry("com.example.app", true, "cookie");
+    let read = f.reader();
+    let target = import::Target {
+        uid: f.uid,
+        package: "com.example.app".into(),
+        install_id: "cookie".into(),
+        name: "sample".into(),
+        size: None,
+    };
+    assert!(target.active(&read).is_ok());
+    let store = SandboxStore::open(&f.db).unwrap();
+    store.put_sandbox_global(&[("storage", "off")]).unwrap();
+    assert!(target.active(&read).is_err());
+    store.put_sandbox_global(&[("storage", "on")]).unwrap();
+    f.add_entry("com.example.app", false, "cookie");
+    assert!(target.active(&read).is_err());
+    f.add_entry("com.example.app", true, "other");
+    assert!(target.active(&read).is_err());
+}

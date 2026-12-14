@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+     Copyright (C) 2026 Mercury Li
+
+     This program is free software: you can redistribute it and/or modify
+     it under the terms of the GNU General Public License version 3 as
+     published by the Free Software Foundation.
+
+     This program is distributed in the hope that it will be useful,
+     but WITHOUT ANY WARRANTY; without even the implied warranty of
+     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+     GNU General Public License for more details.
+
+     You should have received a copy of the GNU General Public License
+     along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+<resources>
+    <string name="clipboard_request">Bagikan papan klip dengan %1$s?</string>
+    <string name="clipboard_deny">Tolak</string>
+    <string name="clipboard_allow">Izinkan</string>
+    <string name="clipboard_once">Hanya kali ini</string>
+    <string name="clipboard_minutes">%1$d mnt</string>
+    <string name="clipboard_always">Jangan tanya lagi</string>
+    <string name="clipboard_countdown">Tolak dalam %1$d dtk</string>
+    <string name="clipboard_notice">Terapkan untuk pembacaan teks biasa oleh aplikasi ini</string>
+</resources>

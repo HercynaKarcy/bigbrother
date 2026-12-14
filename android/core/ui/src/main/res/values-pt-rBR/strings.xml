@@ -238,7 +238,8 @@
     <string name="jail_item_contacts">Contatos</string>
     <string name="jail_item_messages">Mensagens e registro de chamadas</string>
     <string name="jail_item_calendar">Agenda</string>
-    <string name="jail_item_clipboard_accounts">Área de transferência e contas</string>
+    <string name="jail_item_clipboard">Área de transferência</string>
+    <string name="jail_item_accounts">Contas</string>
     <string name="jail_item_location">Localização</string>
     <string name="jail_item_camera">Câmera</string>
     <string name="jail_item_microphone">Microfone</string>

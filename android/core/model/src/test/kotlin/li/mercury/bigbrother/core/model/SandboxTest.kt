@@ -36,7 +36,8 @@ class SandboxTest {
         assertEquals(listOf(ON, FOREGROUND, OFF), SandboxItem.MICROPHONE.modes)
         val network = setOf(SandboxItem.NETWORK, SandboxItem.NETWORK_RECORD)
         network.forEach { assertEquals(listOf(OFF, ON), it.modes, it.id) }
-        val others = SandboxItem.entries - setOf(SandboxItem.STORAGE, SandboxItem.LOCATION, SandboxItem.CAMERA, SandboxItem.MICROPHONE) - network
+        assertEquals(listOf(ON, SandboxMode.ASK, OFF), SandboxItem.CLIPBOARD.modes)
+        val others = SandboxItem.entries - setOf(SandboxItem.STORAGE, SandboxItem.LOCATION, SandboxItem.CAMERA, SandboxItem.MICROPHONE, SandboxItem.CLIPBOARD) - network
         others.forEach { assertEquals(listOf(ON, OFF), it.modes, it.id) }
     }
 

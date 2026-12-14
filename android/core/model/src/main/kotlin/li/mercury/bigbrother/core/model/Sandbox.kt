@@ -26,7 +26,8 @@ enum class SandboxItem(val id: String) {
     CONTACTS("contacts"),
     MESSAGES("messages"),
     CALENDAR("calendar"),
-    CLIPBOARD_ACCOUNTS("clipboard_accounts"),
+    CLIPBOARD("clipboard"),
+    ACCOUNTS("accounts"),
     LOCATION("location"),
     CAMERA("camera"),
     MICROPHONE("microphone"),
@@ -54,6 +55,7 @@ enum class SandboxItem(val id: String) {
     /** The modes it can be set to, the one it starts with first. */
     val modes: List<SandboxMode>
         get() = when (this) {
+            CLIPBOARD -> listOf(SandboxMode.ON, SandboxMode.ASK, SandboxMode.OFF)
             STORAGE -> listOf(SandboxMode.ON, SandboxMode.SELECTED_PHOTOS, SandboxMode.OFF)
             LOCATION -> listOf(SandboxMode.ON, SandboxMode.COARSE, SandboxMode.FOREGROUND, SandboxMode.OFF)
             CAMERA, MICROPHONE -> listOf(SandboxMode.ON, SandboxMode.FOREGROUND, SandboxMode.OFF)
@@ -151,7 +153,7 @@ enum class SandboxItem(val id: String) {
 
             NETWORK, NETWORK_RECORD -> listOf("android.permission.INTERNET")
 
-            STORAGE, CPU_INFO, CLIPBOARD_ACCOUNTS, DEVICE_IDS, INSTALLED_APPS -> emptyList()
+            STORAGE, CPU_INFO, CLIPBOARD, ACCOUNTS, DEVICE_IDS, INSTALLED_APPS -> emptyList()
         }
 
     /** Whether an app whose manifest names [requested] can get this data. */
@@ -191,6 +193,7 @@ enum class SandboxPart(val id: String) {
      * of the moment rather than those it kept from before.
      */
     URI_GRANTS_HOOK("uri_grants_hook"),
+    CLIPBOARD_HOOK("clipboard_hook"),
 
     /**
      * The LSPosed hook in system_server, keeping from the app the services
@@ -279,6 +282,7 @@ enum class SandboxMode(val id: String) {
 
     /** For storage on Android 14+: isolated storage with user-selected photos readable. */
     SELECTED_PHOTOS("selected_photos"),
+    ASK("ask"),
     ;
 
     /** Whether the item keeps anything from the app. */
@@ -288,6 +292,9 @@ enum class SandboxMode(val id: String) {
         fun fromId(id: String): SandboxMode? = entries.firstOrNull { it.id == id }
     }
 }
+
+/** An answer remembered by the active hook. A zero deadline lasts until the user resets it. */
+data class ClipboardDecision(val allowed: Boolean, val untilElapsedMillis: Long)
 
 /** An app in the sandbox, or one that was and kept its settings. */
 data class SandboxedApp(
@@ -317,6 +324,7 @@ data class SandboxedApp(
     val installId: String = "",
     /** When auto-isolation put this app in Jail, in seconds since the epoch; null for manually added apps. */
     val autoIsolatedAt: Long? = null,
+    val clipboardDecision: ClipboardDecision? = null,
 ) {
     val userId: Int get() = userIdOf(uid)
 
@@ -391,6 +399,8 @@ data class SandboxStatus(
         SandboxPart.ANDROID_ID_HOOK -> !androidIdHook
 
         SandboxPart.APP_LIST_HOOK -> !appListHook
+
+        SandboxPart.CLIPBOARD_HOOK -> hookHealth[part] != SandboxHookState.WORKING
 
         SandboxPart.URI_GRANTS_HOOK -> !uriGrantsHook
 

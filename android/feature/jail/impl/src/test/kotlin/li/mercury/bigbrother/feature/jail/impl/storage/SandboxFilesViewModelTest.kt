@@ -16,14 +16,18 @@
 
 package li.mercury.bigbrother.feature.jail.impl.storage
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import li.mercury.bigbrother.core.data.RecordsException
+import li.mercury.bigbrother.core.model.ImportResult
 import li.mercury.bigbrother.core.model.LoadFailure
 import li.mercury.bigbrother.core.model.SandboxExportResult
 import li.mercury.bigbrother.core.model.SandboxFile
@@ -43,6 +47,49 @@ class SandboxFilesViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val storageRepository = TestSandboxStorageRepository()
+
+    @Test
+    fun givenOneSelection_whenConfirmedTwice_thenPublishesOnceToThePinnedInstallation() = runTest {
+        storageRepository.setAppFiles(UID, PACKAGE, true, emptyList(), installId = "first")
+        val vm = viewModel()
+        vm.pick(listOf("content://example/demo"))
+        assertTrue(storageRepository.imports.isEmpty())
+        vm.confirmImport(listOf("../other"))
+        assertTrue(storageRepository.imports.isEmpty())
+        vm.confirmImport(listOf("demo.txt"))
+        vm.confirmImport(listOf("demo.txt"))
+        assertEquals(listOf("first" to "demo.txt"), storageRepository.imports)
+    }
+
+    @Test
+    fun givenCopyFinishing_whenCancelledTwice_thenKeepResultAndRefreshOnce() = runTest {
+        storageRepository.setAppFiles(UID, PACKAGE, true, emptyList(), installId = "first")
+        val vm = viewModel()
+        val confirmed = CompletableDeferred<Unit>()
+        storageRepository.onImport = { withContext(NonCancellable) { confirmed.await() } }
+        var refreshes = 0
+        storageRepository.onListFiles = { refreshes++ }
+        vm.pick(listOf("content://example/first", "content://example/second"))
+        vm.confirmImport(listOf("first.txt", "second.txt"))
+        vm.cancelImport()
+        vm.cancelImport()
+        assertTrue(vm.uiState.value.busy)
+        assertEquals(0, refreshes)
+        confirmed.complete(Unit)
+        assertEquals(listOf("first" to "first.txt"), storageRepository.imports)
+        assertEquals(listOf("first.txt" to ImportResult.COPIED), vm.uiState.value.completed)
+        assertFalse(vm.uiState.value.busy)
+        assertEquals(1, refreshes)
+    }
+
+    @Test
+    fun givenReleasedOrUnverifiedTarget_whenPicking_thenNoDocumentIsOffered() = runTest {
+        storageRepository.setAppFiles(UID, PACKAGE, false, emptyList(), installId = "first")
+        for (vm in listOf(viewModel(), viewModel(refresh = false))) {
+            vm.pick(listOf("content://example/demo"))
+            assertTrue(vm.uiState.value.pending.isEmpty())
+        }
+    }
 
     private val sampleFiles = listOf(
         SandboxFile("Pictures/cat.jpg", 2048, 1_763_393_520L, SandboxFileKind.IMAGE),

@@ -21,7 +21,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import li.mercury.bigbrother.core.data.RecordsException
 import li.mercury.bigbrother.core.data.repository.SandboxStorageRepository
+import li.mercury.bigbrother.core.model.ImportResult
 import li.mercury.bigbrother.core.model.LoadFailure
+import li.mercury.bigbrother.core.model.PickedDocument
 import li.mercury.bigbrother.core.model.SandboxAppStorage
 import li.mercury.bigbrother.core.model.SandboxClearResult
 import li.mercury.bigbrother.core.model.SandboxExportResult
@@ -32,6 +34,14 @@ import li.mercury.bigbrother.core.model.userIdOf
 
 /** Test fake for [SandboxStorageRepository] keyed by exact sandbox UID and package. */
 class TestSandboxStorageRepository : SandboxStorageRepository {
+    var onImport: (suspend () -> Unit)? = null
+    val imports = mutableListOf<Pair<String, String>>()
+    override suspend fun inspect(uri: String): PickedDocument = PickedDocument(uri, "demo.txt", 4)
+    override suspend fun importFile(uid: Int, packageName: String, installId: String, document: PickedDocument): ImportResult {
+        imports.add(installId to document.name)
+        onImport?.invoke()
+        return ImportResult.COPIED
+    }
     private val _revision = MutableStateFlow(0L)
     override val revision: StateFlow<Long> = _revision.asStateFlow()
     var summary: SandboxStorageSummary = SandboxStorageSummary()
@@ -77,6 +87,7 @@ class TestSandboxStorageRepository : SandboxStorageRepository {
     ) {
         val totalBytes = files.sumOf { it.size }
         listings[uid to packageName] = SandboxStorageListing(
+            canImport = enabled && installId.isNotEmpty(),
             uid = uid,
             packageName = packageName,
             enabled = enabled,

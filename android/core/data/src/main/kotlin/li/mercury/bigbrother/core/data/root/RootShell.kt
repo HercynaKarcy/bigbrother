@@ -31,9 +31,14 @@ import li.mercury.bigbrother.core.common.dispatchers.Dispatcher
 import li.mercury.bigbrother.core.data.RecordsException
 import li.mercury.bigbrother.core.model.LoadFailure
 import timber.log.Timber
+import java.io.InputStream
 import java.util.concurrent.Executor
+import java.util.concurrent.FutureTask
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.concurrent.thread
 
 /** Result of a root command. */
 class CommandResult(val isSuccess: Boolean, val code: Int, val output: String, val error: String)
@@ -80,6 +85,90 @@ open class RootShell @Inject constructor(
         }
         Timber.d("%s: exit %d in %d ms, %d lines", label, result.code, elapsed, output.lineCount)
         CommandResult(result.isSuccess, result.code, output.text(), error.text())
+    }
+
+    /** A private pipe for binary input. No file, URI or user string enters a shell command. */
+    open suspend fun importDocument(header: ByteArray, open: () -> InputStream): Pair<Long, CommandResult> {
+        val submitted = AtomicBoolean()
+        val child = AtomicReference<Process?>()
+        val input = AtomicReference<InputStream?>()
+        return try {
+            shellExecutor.awaitDocumentReply(onCancel = {
+                // A provider may be blocking the last IO worker. Cleanup must be independent.
+                thread(isDaemon = true, name = "Cancel document import") {
+                    val process = child.get()
+                    // Closing stdin also reaches the CLI when su forwards the pipe.
+                    closePipe { process?.outputStream?.close() }
+                    closePipe { process?.destroyForcibly() }
+                    closePipe { input.get()?.close() }
+                }
+            }) { active ->
+                val process = ProcessBuilder("su", "-c", "${ModulePaths.LOCATE}; exec ${ModulePaths.BBD} sandbox storage import")
+                    .redirectErrorStream(true).start()
+                child.set(process)
+                sendDocument(process, header, open, input, submitted, active)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!submitted.get()) throw e
+            0L to CommandResult(true, 0, "uncertain", "")
+        }
+    }
+
+    private inline fun closePipe(close: () -> Unit) {
+        try {
+            close()
+        } catch (_: Exception) {
+            // The transfer and cancellation can close the same pipe concurrently.
+        }
+    }
+
+    private fun sendDocument(
+        process: Process,
+        header: ByteArray,
+        open: () -> InputStream,
+        input: AtomicReference<InputStream?>,
+        submitted: AtomicBoolean,
+        active: () -> Boolean,
+    ): Pair<Long, CommandResult> {
+        try {
+            val reply = FutureTask {
+                process.inputStream.bufferedReader().use { reader ->
+                    val prefix = StringBuilder()
+                    val buffer = CharArray(4096)
+                    while (true) {
+                        val read = reader.read(buffer)
+                        if (read < 0) break
+                        prefix.append(buffer, 0, minOf(read, 4096 - prefix.length))
+                    }
+                    prefix.toString()
+                }
+            }
+            thread(isDaemon = true, name = "Document import result") { reply.run() }
+            check(active())
+            var count: Long? = null
+            val write = runCatching {
+                process.outputStream.use { sink ->
+                    open().use { source ->
+                        input.set(source)
+                        check(active())
+                        count = streamDocument(header, source, sink, { submitted.set(true) }, active)
+                    }
+                }
+            }
+            val code = process.waitFor()
+            val output = reply.get()
+            if (code != 0 && !submitted.get()) return 0L to CommandResult(false, code, "", output)
+            write.getOrThrow()
+            if (code != 0) return 0L to CommandResult(true, 0, "uncertain", "")
+            return checkNotNull(count) to CommandResult(true, code, output, "")
+        } finally {
+            if (process.isAlive) process.destroyForcibly()
+            closePipe { process.outputStream.close() }
+            closePipe { process.inputStream.close() }
+            closePipe { process.errorStream.close() }
+        }
     }
 
     private suspend fun submit(

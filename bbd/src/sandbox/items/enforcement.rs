@@ -40,6 +40,9 @@ impl Settings {
             if self.held_for(item).into_iter().any(|name| !held(name)) {
                 missing.push(Part::AppOps);
             }
+            if self.mode(item) == Mode::Ask && !parts.clipboard_hook {
+                missing.push(Part::ClipboardHook);
+            }
             if item == Item::Storage && !parts.uri_grants_hook {
                 missing.push(Part::UriGrantsHook);
             }

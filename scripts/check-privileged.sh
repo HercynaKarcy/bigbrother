@@ -50,7 +50,7 @@ PERMISSIONS=(
     "android.permission.READ_PRIVILEGED_PHONE_STATE device_ids"
     "android.permission.LOCAL_MAC_ADDRESS device_ids"
     "android.permission.READ_NETWORK_USAGE_HISTORY installed_apps"
-    "android.permission.GET_ACCOUNTS_PRIVILEGED clipboard_accounts"
+    "android.permission.GET_ACCOUNTS_PRIVILEGED accounts"
     "android.permission.CAPTURE_AUDIO_OUTPUT microphone"
     "android.permission.CAPTURE_MEDIA_OUTPUT microphone"
     "android.permission.CAPTURE_VOICE_COMMUNICATION_OUTPUT microphone"
@@ -64,7 +64,8 @@ PERMISSIONS=(
     "android.permission.DUMP installed_apps"
     "android.permission.DUMP location"
     "android.permission.DUMP notification_content"
-    "android.permission.DUMP clipboard_accounts"
+    "android.permission.DUMP clipboard"
+    "android.permission.DUMP accounts"
     "android.permission.DUMP device_ids"
     "android.permission.DUMP nearby_devices"
     "android.permission.DUMP screen_content"
@@ -76,7 +77,7 @@ PERMISSIONS=(
     "android.permission.READ_DROPBOX_DATA notification_content"
 )
 # Every item of the sandbox (`bbd/src/sandbox/items.rs`).
-ITEMS="storage cpu_info contacts messages calendar clipboard_accounts location camera microphone
+ITEMS="storage cpu_info contacts messages calendar accounts clipboard location camera microphone
 body_sensors device_ids installed_apps nearby_devices notification_content screen_content network
 network_record"
 ALL_GLOBAL=""

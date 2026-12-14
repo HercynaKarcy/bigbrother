@@ -63,8 +63,10 @@ import li.mercury.bigbrother.core.designsystem.component.BigBrotherLoadingIndica
 import li.mercury.bigbrother.core.designsystem.component.ShapedIcon
 import li.mercury.bigbrother.core.designsystem.icon.CageIcons
 import li.mercury.bigbrother.core.model.AppSummary
+import li.mercury.bigbrother.core.model.SandboxHookState
 import li.mercury.bigbrother.core.model.SandboxItem
 import li.mercury.bigbrother.core.model.SandboxMode
+import li.mercury.bigbrother.core.model.SandboxPart
 import li.mercury.bigbrother.core.model.SandboxedApp
 import li.mercury.bigbrother.core.ui.AppPageTopBar
 import li.mercury.bigbrother.core.ui.ContentKind
@@ -399,6 +401,8 @@ private fun LazyListScope.jailItemRows(
             ItemRow(
                 item = item,
                 mode = app.modeOf(item),
+                decision = app.clipboardDecision.takeIf { item == SandboxItem.CLIPBOARD },
+                canAsk = app.userId == 0 && app.hookHealth[SandboxPart.CLIPBOARD_HOOK] == SandboxHookState.WORKING,
                 resetTo = state.resetTo(item),
                 unmet = app.unmet[item].orEmpty(),
                 hookHealth = app.hookHealth,

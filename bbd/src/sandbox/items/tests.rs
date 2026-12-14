@@ -112,6 +112,7 @@ fn an_item_is_in_effect_only_with_all_its_parts() {
         android_id_hook: true,
         app_list_hook: true,
         uri_grants_hook: true,
+        clipboard_hook: true,
         ad_id_hook: true,
         permissions_hook: true,
         legacy_access_hook: true,
@@ -156,7 +157,7 @@ fn an_item_is_in_effect_only_with_all_its_parts() {
         unmet[&Item::InstalledApps],
         [Part::AppOps, Part::AppListHook]
     );
-    assert_eq!(unmet[&Item::ClipboardAccounts], [Part::AppOps]);
+    assert_eq!(unmet[&Item::Accounts], [Part::AppOps]);
 
     // Read back: the app is granted what the items withhold.
     let read = InPlace {
@@ -186,7 +187,7 @@ fn an_item_is_in_effect_only_with_all_its_parts() {
         ]
     );
     assert_eq!(
-        unmet[&Item::ClipboardAccounts],
+        unmet[&Item::Accounts],
         [Part::AppOps, Part::PermissionsHook, Part::KeptAnswersHook]
     );
     assert_eq!(unmet[&Item::Camera], [Part::AppOps]);
@@ -200,6 +201,7 @@ fn an_item_is_not_in_effect_while_a_native_service_keeps_an_answer_that_grants_i
         android_id_hook: true,
         app_list_hook: true,
         uri_grants_hook: true,
+        clipboard_hook: true,
         ad_id_hook: true,
         permissions_hook: true,
         legacy_access_hook: true,
@@ -261,6 +263,7 @@ fn the_logs_are_kept_only_once_a_starting_process_is_left_without_their_group() 
         android_id_hook: true,
         app_list_hook: true,
         uri_grants_hook: true,
+        clipboard_hook: true,
         ad_id_hook: true,
         permissions_hook: true,
         legacy_access_hook: true,
@@ -314,7 +317,7 @@ fn the_logs_are_kept_only_once_a_starting_process_is_left_without_their_group() 
     for item in Item::ALL {
         own.set(item, Some(Mode::Off)).unwrap();
     }
-    own.set(Item::ClipboardAccounts, Some(Mode::On)).unwrap();
+    own.set(Item::Accounts, Some(Mode::On)).unwrap();
     assert!(own.over(&Settings::all_on()).withheld_groups().is_empty());
     own.set(Item::Location, Some(Mode::Foreground)).unwrap();
     assert_eq!(own.over(&Settings::all_on()).withheld_groups(), [LOG_GROUP]);
@@ -327,6 +330,7 @@ fn the_projection_hook_is_needed_only_for_an_app_allowed_to_skip_the_question() 
         android_id_hook: true,
         app_list_hook: true,
         uri_grants_hook: true,
+        clipboard_hook: true,
         ad_id_hook: true,
         permissions_hook: true,
         legacy_access_hook: true,
@@ -373,6 +377,7 @@ fn the_permission_hook_is_needed_only_where_the_system_gives_what_an_item_withho
         android_id_hook: true,
         app_list_hook: true,
         uri_grants_hook: true,
+        clipboard_hook: true,
         ad_id_hook: true,
         permissions_hook: false,
         legacy_access_hook: true,
@@ -408,7 +413,7 @@ fn the_permission_hook_is_needed_only_where_the_system_gives_what_an_item_withho
     let accounts = "android.permission.GET_ACCOUNTS_PRIVILEGED";
     let unmet = items.unmet(&without_hook, |name| name != accounts);
     assert_eq!(unmet.len(), 2);
-    assert_eq!(unmet[&Item::ClipboardAccounts], [Part::PermissionsHook]);
+    assert_eq!(unmet[&Item::Accounts], [Part::PermissionsHook]);
     assert_eq!(unmet[&Item::DeviceIds], [Part::PermissionsHook]);
 
     // With the hook, the system answers the app does not hold it.
@@ -447,7 +452,7 @@ fn the_permission_hook_is_needed_only_where_the_system_gives_what_an_item_withho
         Some(vec![Part::AppOps, Part::PermissionsHook])
     );
     assert!(unmet.values().all(|parts| parts == &[Part::AppOps]));
-    assert!(unmet.contains_key(&Item::ClipboardAccounts));
+    assert!(unmet.contains_key(&Item::Accounts));
 
     // The helper looks at every permission withheld.
     let looked_at = withheld_by_items();
@@ -495,6 +500,7 @@ fn the_notifications_and_the_screen_are_taken_as_permissions_are() {
         android_id_hook: true,
         app_list_hook: true,
         uri_grants_hook: true,
+        clipboard_hook: true,
         ad_id_hook: true,
         permissions_hook: true,
         legacy_access_hook: true,
@@ -568,17 +574,20 @@ fn the_hook_carries_out_its_items_that_are_on_in_list_order() {
     for item in Item::ALL {
         own.set(item, Some(Mode::Off)).unwrap();
     }
-    own.set(Item::ClipboardAccounts, Some(Mode::On)).unwrap();
+    own.set(Item::Accounts, Some(Mode::On)).unwrap();
     own.set(Item::DeviceIds, Some(Mode::On)).unwrap();
     assert_eq!(own.over(&Settings::all_on()).hooked(), [Item::DeviceIds]);
-    assert_eq!(Settings::all_on().hooked(), HOOKED);
+    assert_eq!(
+        Settings::all_on().hooked(),
+        [Item::DeviceIds, Item::InstalledApps, Item::Storage]
+    );
 }
 
 #[test]
 fn the_hook_withholds_the_permissions_of_the_items_that_are_not_off() {
     let mut own = Settings::default();
     own.set(Item::DeviceIds, Some(Mode::Off)).unwrap();
-    own.set(Item::ClipboardAccounts, Some(Mode::On)).unwrap();
+    own.set(Item::Accounts, Some(Mode::On)).unwrap();
     own.set(Item::Microphone, Some(Mode::Off)).unwrap();
     own.set(Item::ScreenContent, Some(Mode::Off)).unwrap();
     assert_eq!(
@@ -725,6 +734,7 @@ fn selected_photos_is_storage_only_and_leaves_user_selected_op_unheld() {
     let in_place = InPlace {
         mounts: true,
         uri_grants_hook: true,
+        clipboard_hook: true,
         ..InPlace::default()
     };
     assert!(
@@ -734,4 +744,73 @@ fn selected_photos_is_storage_only_and_leaves_user_selected_op_unheld() {
     );
     let unmet = selected.unmet(&in_place, |op| op != "android:read_media_images");
     assert_eq!(unmet[&Item::Storage], [Part::AppOps]);
+}
+
+#[test]
+fn old_global_and_app_clipboard_choices_split_without_changing_access() {
+    let global = Settings::parse("clipboard_accounts=off");
+    assert_eq!(global.to_text(), "accounts=off,clipboard=off");
+    let mut own = Settings::parse("clipboard_accounts=on");
+    assert_eq!(own.over(&global).mode(Item::Accounts), Mode::On);
+    own.set(Item::Clipboard, None).unwrap();
+    assert_eq!(own.over(&global).mode(Item::Clipboard), Mode::Off);
+    assert_eq!(own.to_text(), "accounts=on");
+    assert_eq!(
+        Settings::parse("clipboard=ask,clipboard_accounts=off").mode(Item::Clipboard),
+        Mode::Ask
+    );
+}
+
+#[test]
+fn asking_only_releases_the_clipboard_op_and_requires_a_live_hook() {
+    let mut items = Settings::all_on();
+    assert!(items.set(Item::Accounts, Some(Mode::Ask)).is_err());
+    let before = items.op_targets();
+    items.set(Item::Clipboard, Some(Mode::Ask)).unwrap();
+    assert_eq!(
+        items.op_targets(),
+        before
+            .into_iter()
+            .filter(|(op, _)| *op != "android:read_clipboard")
+            .collect::<Vec<_>>()
+    );
+    assert!(items.hooked().contains(&Item::Clipboard));
+    let mut parts = InPlace {
+        readback: true,
+        ..Default::default()
+    };
+    assert_eq!(
+        items.unmet(&parts, |_| true)[&Item::Clipboard],
+        [Part::ClipboardHook]
+    );
+    parts.clipboard_hook = true;
+    assert!(!items.unmet(&parts, |_| true).contains_key(&Item::Clipboard));
+    assert_eq!(Settings::parse(&items.to_text()), items);
+}
+
+#[test]
+fn a_remembered_choice_belongs_to_one_period_of_asking() {
+    let mut own = Settings::parse("clipboard=ask");
+    own.renew_clipboard_key().unwrap();
+    let key = own.clipboard_key().unwrap().to_owned();
+    assert_eq!(key.len(), 32);
+    assert_eq!(
+        serde_json::to_string(&own).unwrap(),
+        r#"{"clipboard":"ask"}"#
+    );
+    let mut other = Settings::parse(&own.to_text());
+    other.set(Item::Camera, Some(Mode::Off)).unwrap();
+    assert_eq!(
+        other.over(&Settings::default()).clipboard_key(),
+        Some(key.as_str())
+    );
+    other.renew_clipboard_key().unwrap();
+    assert_ne!(other.clipboard_key(), Some(key.as_str()));
+    other.set(Item::Clipboard, None).unwrap();
+    assert_eq!(other.clipboard_key(), None);
+    assert_eq!(other.to_text(), "camera=off");
+    assert_eq!(
+        Settings::parse("clipboard=ask,ask_key=bad").clipboard_key(),
+        None
+    );
 }

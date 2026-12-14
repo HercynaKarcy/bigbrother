@@ -80,6 +80,11 @@ internal class SandboxHook(private val module: XposedInterface) {
     private val androidId = Health(::onDegraded)
     private val appList = Health(::onDegraded)
     private val uriGrants = Health(::onDegraded)
+    private val clipboard = Health(::onDegraded)
+    private val consent = ClipboardConsent(android.os.SystemClock::elapsedRealtime)
+    private val decisions = ClipboardPersistence(consent, ClipboardStore(File(GUARD_DIR))) {
+        log(Log.ERROR, "could not save or load clipboard choices")
+    }
     private val adId = Health(::onDegraded)
     private val legacyAccess = Health(::onDegraded)
     private val projection = Health(::onDegraded)
@@ -115,7 +120,7 @@ internal class SandboxHook(private val module: XposedInterface) {
         if (!StartGuard(File(GUARD_DIR)).allowStart()) {
             log(Log.WARN, "start guard tripped in system_server; sandbox hooks not installed")
             worker.execute {
-                for (health in listOf(androidId, appList, uriGrants, adId, permissions, legacyAccess, projection, groups, keptAnswers)) health.degrade()
+                for (health in listOf(androidId, appList, uriGrants, clipboard, adId, permissions, legacyAccess, projection, groups, keptAnswers)) health.degrade()
                 waitingForInitialLoad = false
                 writeStatus()
             }
@@ -124,6 +129,9 @@ internal class SandboxHook(private val module: XposedInterface) {
         attach("ANDROID_ID", androidId, ::hookAndroidId)
         attach("app list", appList) { hookAppList(classLoader) }
         attach("file grants", uriGrants) { hookUriGrants(classLoader) }
+        attach("clipboard", clipboard) {
+            Build.VERSION.SDK_INT == 36 && ClipboardHook(clipboard, list, consent, ::onChoice) { watcher.current }.install(module, classLoader)
+        }
         attach("advertising ID", adId) { hookAdId(classLoader) }
         attach("permissions", permissions) { hookPermissions(classLoader) }
         attach("legacy access", legacyAccess) { hookLegacyAccess(classLoader) }
@@ -140,6 +148,7 @@ internal class SandboxHook(private val module: XposedInterface) {
     }
 
     private fun onWatchLost() {
+        consent.changed()
         if (waitingForInitialLoad) {
             val previous = list.snapshot
             list.reload()
@@ -150,9 +159,17 @@ internal class SandboxHook(private val module: XposedInterface) {
         writeStatus()
     }
 
+    private fun onChoice() {
+        worker.execute {
+            decisions.save()
+            writeStatus()
+        }
+    }
+
     private fun onListReloaded(previous: SandboxList.Snapshot) {
         waitingForInitialLoad = false
         val snapshot = list.snapshot
+        if (snapshot.readable) decisions.reload(snapshot) else consent.changed()
         val revision = snapshot.revision
         if (permissions.active && (revision != permissionRevision || (revision != "none" && !previous.readable))) {
             forgetPermissionAnswers()
@@ -387,6 +404,7 @@ internal class SandboxHook(private val module: XposedInterface) {
                 androidId.state.withListReady(ready),
                 appList.state.withListReady(ready),
                 uriGrants.state.withListReady(ready),
+                clipboard.state.withListReady(ready),
                 adId.state.withListReady(ready),
                 permissions.state.withListReady(ready),
                 legacyAccess.state.withListReady(ready),
@@ -399,7 +417,8 @@ internal class SandboxHook(private val module: XposedInterface) {
                 kept.current,
                 bootId,
             )
-            temporary.writeText(health + "revision=${snapshot.revision}\npid=${android.os.Process.myPid()}\n")
+            val choices = if (ready && clipboard.active) consent.choiceStatus() else ""
+            temporary.writeText(health + choices + "revision=${snapshot.revision}\npid=${android.os.Process.myPid()}\n")
             if (!temporary.renameTo(status)) error("rename failed")
         } catch (_: Throwable) {
             log(Log.ERROR, "could not write the sandbox status")

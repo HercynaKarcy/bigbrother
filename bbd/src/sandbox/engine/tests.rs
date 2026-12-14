@@ -516,7 +516,7 @@ fn check_item_answers(ask: &mut impl FnMut(&str) -> serde_json::Value) {
             "settings": {"location": "coarse", "camera": "off"},
             "items": {
                 "storage": "on", "cpu_info": "on", "contacts": "on", "messages": "on",
-                "calendar": "on", "clipboard_accounts": "on", "location": "coarse", "camera": "off",
+                "calendar": "on", "accounts": "on", "clipboard": "on", "location": "coarse", "camera": "off",
                 "microphone": "on", "body_sensors": "on", "device_ids": "on",
                 "installed_apps": "on", "nearby_devices": "on", "notification_content": "on",
                 "screen_content": "on", "network": "off", "network_record": "off",
@@ -574,7 +574,7 @@ fn check_status_and_errors(ask: &mut impl FnMut(&str) -> serde_json::Value) {
                 "projection": false, "groups": false, "kept_answers": false,
                 "health": {
                     "android_id_hook": "not_loaded", "app_list_hook": "not_loaded",
-                    "uri_grants_hook": "not_loaded", "ad_id_hook": "not_loaded",
+                    "clipboard_hook": "not_loaded", "uri_grants_hook": "not_loaded", "ad_id_hook": "not_loaded",
                     "permissions_hook": "not_loaded", "legacy_access_hook": "not_loaded",
                     "projection_hook": "not_loaded", "groups_hook": "not_loaded",
                     "kept_answers_hook": "not_loaded",

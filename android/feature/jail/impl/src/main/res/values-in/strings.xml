@@ -140,8 +140,7 @@
     <string name="jail_item_messages_on_detail">Izin tampak diberikan, tetapi kueri pesan dan log panggilan tidak mengembalikan data.</string>
     <string name="jail_item_calendar_on">Kalender kosong</string>
     <string name="jail_item_calendar_on_detail">Izin tampak diberikan, tetapi kueri kalender tidak mengembalikan data.</string>
-    <string name="jail_item_clipboard_accounts_on">Kosong</string>
-    <string name="jail_item_clipboard_accounts_on_detail">Papan klip dan daftar akun kosong.</string>
+    <string name="jail_item_clipboard_on">Kosong</string>
     <string name="jail_item_location_on">Tidak ada lokasi</string>
     <string name="jail_item_location_on_detail">Izin tampak diberikan, tetapi lokasi tidak tersedia.</string>
     <string name="jail_item_camera_on">Tidak tersedia</string>
@@ -350,4 +349,26 @@
     <plurals name="jail_storage_released_apps">
         <item quantity="other">%1$d aplikasi</item>
     </plurals>
+    <string name="jail_item_clipboard_on_detail">Papan klip tampak kosong.</string>
+    <string name="jail_item_accounts_on_detail">Daftar akun tampak kosong.</string>
+    <string name="jail_mode_ask">Selalu tanya</string>
+    <string name="jail_ask_unavailable">Tidak dapat bertanya. Aturan Android berlaku.</string>
+    <string name="jail_add_files">Tambahkan file</string>
+    <string name="jail_import_to">Salin ke %1$s (%2$s)?</string>
+    <string name="jail_import_notice">Aplikasi dapat menyimpan atau membagikan salinan. File disalin ke direktori utama penyimpanan terisolasi. File yang ada tetap disimpan.</string>
+    <string name="jail_import_name">Nama file</string>
+    <string name="jail_import_invalid">Gunakan nama yang valid dan file hingga 2 GiB.</string>
+    <string name="jail_import_copy">Salin</string>
+    <string name="jail_import_cancel">Batal</string>
+    <string name="jail_import_busy">Menyalin file</string>
+    <string name="jail_import_outcome">Hasil impor</string>
+    <string name="jail_import_copied">Disalin</string>
+    <string name="jail_import_exists">Sudah ada</string>
+    <string name="jail_import_uncertain">Periksa daftar file</string>
+    <string name="jail_import_done">Selesai</string>
+    <string name="jail_mode_ask_detail">Tampilkan teks biasa singkat. Aplikasi mungkin menunggu 15 detik. Setelah itu, permintaan ditolak. Ketuk lagi untuk menghapus pilihan. Jika gagal, Android yang menentukan.</string>
+    <string name="jail_clipboard_timed_allow">Diizinkan sementara</string>
+    <string name="jail_clipboard_timed_deny">Ditolak sementara</string>
+    <string name="jail_clipboard_always_allow">Selalu izinkan</string>
+    <string name="jail_clipboard_always_deny">Selalu tolak</string>
 </resources>

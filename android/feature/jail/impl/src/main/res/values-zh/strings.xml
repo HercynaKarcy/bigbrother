@@ -140,8 +140,11 @@
     <string name="jail_item_messages_on_detail">显示为已授权，短信和通话记录查询返回空结果。</string>
     <string name="jail_item_calendar_on">空日历</string>
     <string name="jail_item_calendar_on_detail">显示为已授权，日历查询返回空结果。</string>
-    <string name="jail_item_clipboard_accounts_on">空</string>
-    <string name="jail_item_clipboard_accounts_on_detail">剪贴板和账户列表均为空。</string>
+    <string name="jail_item_clipboard_on">空</string>
+    <string name="jail_item_clipboard_on_detail">应用读到的剪贴板为空。</string>
+    <string name="jail_item_accounts_on_detail">应用读到的账户列表为空。</string>
+    <string name="jail_mode_ask">每次询问</string>
+    <string name="jail_ask_unavailable">询问未生效，按系统规则处理。</string>
     <string name="jail_item_location_on">不提供位置</string>
     <string name="jail_item_location_on_detail">显示为已授权，无法获取位置。</string>
     <string name="jail_item_camera_on">无法使用</string>
@@ -350,4 +353,22 @@
     <plurals name="jail_storage_released_apps">
         <item quantity="other">%1$d 个应用</item>
     </plurals>
+    <string name="jail_add_files">添加文件</string>
+    <string name="jail_import_to">复制到 %1$s（%2$s）？</string>
+    <string name="jail_import_notice">应用可以保留或分享副本。文件会复制到隔离存储根目录，不会覆盖同名文件。</string>
+    <string name="jail_import_name">文件名</string>
+    <string name="jail_import_invalid">请输入有效文件名，每个文件不能超过 2 GiB。</string>
+    <string name="jail_import_copy">复制</string>
+    <string name="jail_import_cancel">取消</string>
+    <string name="jail_import_busy">正在复制文件</string>
+    <string name="jail_import_outcome">文件导入结果</string>
+    <string name="jail_import_copied">已复制</string>
+    <string name="jail_import_exists">同名文件已存在</string>
+    <string name="jail_import_uncertain">请检查文件列表</string>
+    <string name="jail_import_done">完成</string>
+    <string name="jail_mode_ask_detail">直接显示短纯文本。应用可能暂停 15 秒，超时拒绝本次读取。再次点按“每次询问”可清除已记住的选择。模块失效时按系统规则处理。</string>
+    <string name="jail_clipboard_timed_allow">临时允许</string>
+    <string name="jail_clipboard_timed_deny">临时拒绝</string>
+    <string name="jail_clipboard_always_allow">始终允许</string>
+    <string name="jail_clipboard_always_deny">始终拒绝</string>
 </resources>

@@ -88,7 +88,7 @@ private val sampleApps = listOf(
 private class Isolated(val label: Int, val value: Int, val icon: ImageVector)
 
 private val isolatedData = listOf(
-    Isolated(R.string.guide_clipboard, JailR.string.jail_item_clipboard_accounts_on, Icons.Outlined.ContentPaste),
+    Isolated(R.string.guide_clipboard, JailR.string.jail_item_clipboard_on, Icons.Outlined.ContentPaste),
     Isolated(R.string.guide_device_id, JailR.string.jail_item_device_ids_on, Icons.Outlined.Fingerprint),
     Isolated(R.string.guide_files, JailR.string.jail_item_storage_on, Icons.Outlined.Folder),
 )

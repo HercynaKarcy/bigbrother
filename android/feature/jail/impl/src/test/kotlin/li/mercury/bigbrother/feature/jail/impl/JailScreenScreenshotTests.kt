@@ -231,14 +231,14 @@ class JailScreenScreenshotTests {
     @Test
     fun givenItemWithOneWayToBeOn_whenOpened_thenExplainsWhatItDoes() {
         capturePhone("JailAppOneWayOpened") {
-            JailApp(expanded = SandboxItem.CLIPBOARD_ACCOUNTS) { it.withSettings(emptyMap()) }
+            JailApp(expanded = SandboxItem.CLIPBOARD) { it.withSettings(emptyMap()) }
         }
     }
 
     @Test
     fun givenOwnOffForItemWithOneWayToBeOn_whenOpened_thenExplainsItAndOffersReset() {
         capturePhone("JailAppCustomOffReset") {
-            JailApp(expanded = SandboxItem.CLIPBOARD_ACCOUNTS) { it.withSettings(mapOf(SandboxItem.CLIPBOARD_ACCOUNTS to SandboxMode.OFF)) }
+            JailApp(expanded = SandboxItem.CLIPBOARD) { it.withSettings(mapOf(SandboxItem.CLIPBOARD to SandboxMode.OFF)) }
         }
     }
 
@@ -268,7 +268,7 @@ class JailScreenScreenshotTests {
         composeTestRule.captureForDevice("phone", DefaultTestDevices.PHONE.spec, "JailSettings") {
             JailSettingsScreen(
                 state = JailSettingsUiState(
-                    global = SandboxItem.entries.associateWith { it.default } + (SandboxItem.CLIPBOARD_ACCOUNTS to SandboxMode.OFF),
+                    global = SandboxItem.entries.associateWith { it.default } + (SandboxItem.CLIPBOARD to SandboxMode.OFF),
                     status = FULL_STATUS,
                     isolated = 3,
                 ),
@@ -481,7 +481,7 @@ class JailScreenScreenshotTests {
     }
 
     private fun globalSettings() = JailSettingsUiState(
-        global = SandboxItem.entries.associateWith { it.default } + (SandboxItem.CLIPBOARD_ACCOUNTS to SandboxMode.OFF),
+        global = SandboxItem.entries.associateWith { it.default } + (SandboxItem.CLIPBOARD to SandboxMode.OFF),
         status = FULL_STATUS,
         isolated = 3,
     )

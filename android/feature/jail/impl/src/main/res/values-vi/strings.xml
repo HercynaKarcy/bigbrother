@@ -140,8 +140,7 @@
     <string name="jail_item_messages_on_detail">Quyền hiển thị là đã cấp, nhưng truy vấn tin nhắn và nhật ký cuộc gọi không trả về dữ liệu.</string>
     <string name="jail_item_calendar_on">lịch trống</string>
     <string name="jail_item_calendar_on_detail">Quyền hiển thị là đã cấp, nhưng truy vấn lịch không trả về dữ liệu.</string>
-    <string name="jail_item_clipboard_accounts_on">trống</string>
-    <string name="jail_item_clipboard_accounts_on_detail">Bảng nhớ tạm và danh sách tài khoản đều trống.</string>
+    <string name="jail_item_clipboard_on">trống</string>
     <string name="jail_item_location_on">Không có vị trí</string>
     <string name="jail_item_location_on_detail">Quyền hiển thị là đã cấp, nhưng không có dữ liệu vị trí.</string>
     <string name="jail_item_camera_on">Không có sẵn</string>
@@ -350,4 +349,26 @@
     <plurals name="jail_storage_released_apps">
         <item quantity="other">%1$d ứng dụng</item>
     </plurals>
+    <string name="jail_item_clipboard_on_detail">Bảng nhớ tạm hiển thị trống.</string>
+    <string name="jail_item_accounts_on_detail">Danh sách tài khoản hiển thị trống.</string>
+    <string name="jail_mode_ask">Luôn hỏi</string>
+    <string name="jail_ask_unavailable">Không thể hỏi. Áp dụng quy tắc của Android.</string>
+    <string name="jail_add_files">Thêm tệp</string>
+    <string name="jail_import_to">Sao chép vào %1$s (%2$s)?</string>
+    <string name="jail_import_notice">Ứng dụng có thể giữ hoặc chia sẻ bản sao. Tệp được sao chép vào thư mục gốc của bộ nhớ cách ly. Các tệp hiện có được giữ nguyên.</string>
+    <string name="jail_import_name">Tên tệp</string>
+    <string name="jail_import_invalid">Dùng tên hợp lệ và tệp tối đa 2 GiB.</string>
+    <string name="jail_import_copy">Sao chép</string>
+    <string name="jail_import_cancel">Hủy</string>
+    <string name="jail_import_busy">Đang sao chép tệp</string>
+    <string name="jail_import_outcome">Kết quả nhập</string>
+    <string name="jail_import_copied">Đã sao chép</string>
+    <string name="jail_import_exists">Đã tồn tại</string>
+    <string name="jail_import_uncertain">Kiểm tra danh sách tệp</string>
+    <string name="jail_import_done">Xong</string>
+    <string name="jail_mode_ask_detail">Hiển thị văn bản thuần ngắn. Ứng dụng có thể chờ 15 giây. Hết giờ sẽ từ chối lần đọc này. Nhấn lại để xóa lựa chọn. Nếu có lỗi, Android sẽ quyết định.</string>
+    <string name="jail_clipboard_timed_allow">Tạm cho phép</string>
+    <string name="jail_clipboard_timed_deny">Tạm từ chối</string>
+    <string name="jail_clipboard_always_allow">Luôn cho phép</string>
+    <string name="jail_clipboard_always_deny">Luôn từ chối</string>
 </resources>

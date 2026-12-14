@@ -40,6 +40,7 @@ internal fun JSONObject.toBbdSandboxAppStorage(): BbdSandboxAppStorage = BbdSand
 )
 
 internal fun JSONObject.toBbdSandboxStorageListing(): BbdSandboxStorageListing = BbdSandboxStorageListing(
+    canImport = optBoolean("can_import"),
     uid = getInt("uid"),
     packageName = getString("package"),
     installId = optString("install_id"),
