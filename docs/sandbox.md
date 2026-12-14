@@ -53,7 +53,7 @@ any way.
 | Kernel information | `/proc/cpuinfo` without what names the chip | The same mounts | root |
 | Personal data | Nothing: contacts, calendar, messages, call log, accounts, location, clipboard, camera, microphone, body sensors, media, usage statistics, nearby devices | App ops set to "ignored" for the app's uid; for an approximate location, the precise location permission revoked | root |
 | Other apps' notifications, the screen | Nothing: its notification listeners and accessibility services lose the access the user gave them, which comes back when it leaves | The access taken as a permission is, and given back | root |
-| Identity | An ANDROID_ID of its own, fixed per app; an advertising ID of zeros; no installed app other than itself and what came with the system | Hooks in system_server | LSPosed |
+| Identity | A stable ANDROID_ID per app, an advertising ID of zeros and a filtered list of installed apps with optional exceptions | Hooks in system_server | LSPosed |
 | Network | No connection: what the app sends is refused at once, but for what it sends to the device itself, and the names it looks up are not asked for. Off unless turned on | A rule in the kernel's packet filter, which looks the socket's uid up in a list; a mount over the socket of the system's resolver in the app's processes | root |
 
 The mounts, the app ops and the packet filter work without LSPosed. `bbd sandbox status` says which parts
@@ -117,7 +117,7 @@ using the app" does:
 | `microphone` | Silence; the sound of other apps and of calls cannot be recorded | off, on, foreground |
 | `body_sensors` | No body sensor or activity data, nor, from Android 16, heart rate, skin temperature or oxygen saturation | off, on |
 | `device_ids` | An ANDROID_ID of its own; an advertising ID of zeros; no phone number, phone state or MAC addresses | off, on |
-| `installed_apps` | No installed app but itself and the system's; no usage statistics | off, on |
+| `installed_apps` | System apps, packages with the same app ID and any selected apps. No usage statistics | off, on, `allow:pkg.one+pkg.two` |
 | `nearby_devices` | No Bluetooth or Wi-Fi devices nearby | off, on |
 | `notification_content` | No notification access: other apps' notifications cannot be read; its own still show | off, on |
 | `screen_content` | Its accessibility services off: what is on screen cannot be read or acted on; the screen is captured only with Android's consent | off, on |
@@ -146,6 +146,43 @@ $bbd sandbox set com.example.app microphone=foreground
 $bbd sandbox set com.example.app camera=global   # follows the global settings again
 $bbd sandbox set com.example.app network=on      # no network
 ```
+
+### Installed apps
+
+By default, Jail hides other user-installed apps. It leaves system apps
+and packages that share the caller's app ID visible. If an isolated app
+needs to find a companion app, you can make an exception for that package.
+Android's visibility rules still apply, and Jail still blocks access to
+usage statistics.
+
+In **Jail**, open **Global settings** or select an isolated app. Expand
+**Installed apps**, choose which other apps to keep visible and tap **Save**.
+The global list applies to all isolated apps that follow this setting,
+including apps added to Jail later.
+
+Saving from an app's page gives it a separate list, even if the selection
+matches the global list. Clear the selection and save to block all exceptions
+for that app. Tap **Reset to global setting** to follow the global list again.
+
+The same settings are available through `bbd`. Use `allow:` followed by
+the exact package names separated by `+`.
+
+```sh
+$bbd sandbox global installed_apps=allow:com.example.reader+com.example.picker
+$bbd sandbox set com.example.app installed_apps=allow:com.example.reader
+$bbd sandbox set com.example.app installed_apps=on       # no exceptions
+$bbd sandbox set com.example.app installed_apps=global   # follow the global list
+```
+
+All packages sharing a uid use the same list. Package names are
+case-sensitive and remain on the list across reinstalls. The names and
+`+` separators together can occupy up to 16 KiB.
+
+Use `on` for an empty list of exceptions. Both global presets set this
+item to `on`, which clears the global list. With `off`, Android alone
+controls package visibility and access to usage statistics.
+
+### Applying changes
 
 A change takes effect at once. It ends the app's processes if what is
 mounted for it changes (`storage`, `cpu_info`), or an item that was off is
@@ -704,8 +741,17 @@ persist one again at any time.
 The daemon lists the uids with hook items or withheld permissions in
 `/data/system/big_brother_sandbox`. The `items` line names active
 `device_ids`, `installed_apps`, `storage` and `clipboard` (only for
-`ask`), or `none` for an empty list. A uid without
-one has `device_ids` and `installed_apps`. A `withhold` line names the
+`ask`), or `none` for an empty list. If the line is missing, the hook
+assumes `device_ids` and `installed_apps` are active.
+
+A `visible <uid> <package>[+<package>]` line lists the exceptions for a
+uid with `installed_apps` enabled. The hook looks up a package name only
+when the caller has exceptions and Jail would otherwise hide the package.
+If the lookup fails, the default filter stays active. The
+`visible_apps_hook` status reports this failure separately. Restart Android
+after updating the hook to load the new code.
+
+A `withhold` line names the
 permissions its items withhold: those of the table above, and with
 `device_ids` the advertising ID's, `com.google.android.gms.permission.AD_ID`;
 `none` if there are none. The daemon is the one place these permissions
