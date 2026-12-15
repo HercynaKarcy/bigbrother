@@ -18,6 +18,7 @@ package li.mercury.bigbrother.feature.overview.impl
 
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -71,6 +72,7 @@ import li.mercury.bigbrother.core.ui.R as UiR
 fun OverviewScreen(
     onOpenCategory: (DataCategory) -> Unit,
     viewModel: OverviewViewModel,
+    onOpenScopes: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     // The app counts as started once the overview shows records, or why it
@@ -83,6 +85,8 @@ fun OverviewScreen(
     }
     OverviewScreen(
         state = uiState,
+        onOpenScopes = onOpenScopes,
+        onShowScopeReminder = viewModel::setShowScopeReminder,
         onRange = viewModel::setRange,
         onRefresh = viewModel::refresh,
         onOpenCategory = onOpenCategory,
@@ -103,9 +107,12 @@ internal fun OverviewScreen(
     onInstallModule: () -> Unit,
     onUpdateModule: () -> Unit,
     onStartDaemon: () -> Unit,
+    onOpenScopes: () -> Unit = {},
+    onShowScopeReminder: (Boolean) -> Unit = {},
     onSettingsWriteResult: (UserSettingsWriter.Failure, Boolean) -> Unit = { _, _ -> },
 ) {
     val snackbar = rememberSettingsWriteSnackbar(state.message, onSettingsWriteResult)
+    val dismiss = rememberDismissScopeReminder(state, snackbar, onShowScopeReminder)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         snackbarHost = { SnackbarHost(snackbar) },
@@ -122,15 +129,27 @@ internal fun OverviewScreen(
                 val shownFiles = shown.files
                 when (shown.kind()) {
                     OverviewKind.ModuleSetup -> ModuleSetupMessage(shown.moduleSetup, shown.modulePendingReboot, onInstallModule)
-                    OverviewKind.ModuleUpdate -> ModuleUpdateCard(shown.moduleUpdate, onUpdateModule, onStartDaemon)
+
+                    OverviewKind.ModuleUpdate -> Box(Modifier.overviewInsets()) {
+                        ModuleUpdateCard(shown.moduleUpdate, onUpdateModule, onStartDaemon)
+                    }
+
                     OverviewKind.Failure -> LoadFailureMessage(checkNotNull(shown.failure), onRetry = onRefresh)
+
                     OverviewKind.Loading -> BigBrotherLoadingIndicator(Modifier.fillMaxSize())
-                    OverviewKind.Content -> Content(shown, checkNotNull(shownFiles), padding, onRange, onOpenCategory, onUpdateModule, onStartDaemon)
+
+                    OverviewKind.Content -> Content(
+                        shown, checkNotNull(shownFiles), padding, onRange, onOpenCategory, onUpdateModule,
+                        onStartDaemon, onOpenScopes, dismiss,
+                    )
                 }
             }
         }
     }
 }
+
+// The search bar leaves 4 dp below its field. A notice or chip adds another 8 dp.
+private fun Modifier.overviewInsets() = padding(start = 16.dp, end = 16.dp, top = 4.dp)
 
 @Composable
 private fun Content(
@@ -141,6 +160,8 @@ private fun Content(
     onOpenCategory: (DataCategory) -> Unit,
     onUpdateModule: () -> Unit,
     onStartDaemon: () -> Unit,
+    onOpenScopes: () -> Unit,
+    onDismiss: () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // Wider windows use the room for columns rather than longer lines.
@@ -149,14 +170,15 @@ private fun Content(
             maxWidth >= 600.dp -> 2
             else -> 1
         }
-        val margin = if (columns == 1) 16.dp else 24.dp
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(start = margin, end = margin, bottom = 24.dp + padding.calculateBottomPadding()),
+                .overviewInsets()
+                .padding(bottom = 24.dp + padding.calculateBottomPadding()),
         ) {
             RecorderStatusCards(state, onUpdateModule, onStartDaemon)
+            ScopeReminder(state.scopeReminder, onOpenScopes, onDismiss)
             TimeRangeChip(
                 range = state.range,
                 onRange = onRange,

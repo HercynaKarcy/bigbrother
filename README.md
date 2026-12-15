@@ -72,8 +72,10 @@ Development and device testing target Android 16 with kernel 6.6 and KernelSU.
    starts right away without a reboot, and **Settings** shows **Recording** once
    it is running.
 
-If you use LSPosed or Vector, enable Big Brother there, keep the suggested
-scopes, and reboot:
+If you use LSPosed or Vector, enable Big Brother in the manager, select
+the suggested components and restart the device. In Big Brother, open
+**Settings → LSPosed or Vector module** to check the selection or restore
+a dismissed Overview reminder.
 
 - The media, external storage, download, contacts, telephony, and calendar
   providers record content provider access.
@@ -233,8 +235,8 @@ device identifiers. Unselected apps are unaffected.
 - **Contacts** returns an empty list by default. Choose [Selected contacts
   only](docs/sandbox.md#selected-contacts) to share individual names, phone
   numbers or email addresses. Set a global list or customize it for one app.
-  This requires the contacts provider hook and Android's Contacts
-  permission for the app.
+  Select **Contacts Storage** for Big Brother in LSPosed or Vector and
+  restart the device. The app still needs Android’s Contacts permission.
 - **Personal data, sensors, and special access**: Returns empty results for
   messages and call log, calendar, clipboard and accounts, body
   sensors, and nearby devices. Location also supports **Approximate location**
