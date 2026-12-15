@@ -35,6 +35,36 @@ import kotlin.test.assertNull
 @RunWith(RobolectricTestRunner::class)
 class BbdSandboxTest {
     @Test
+    fun givenGlobalContactSelection_whenWrittenAndRead_thenTheListStaysOutOfLabels() = runTest {
+        val id = "selected:1." + "a".repeat(32)
+        val shell = TestBbdRootShell("""{"items":{"contacts":"$id"},"auto":false}""")
+        val source = RootShellBbdDataSource(shell, Dispatchers.Unconfined)
+        val update = mapOf(SandboxItem.CONTACTS to requireNotNull(SandboxMode.SelectedContacts.parse(id)))
+        assertEquals(update, source.setSandboxGlobal(update)?.items)
+        assertEquals(update, source.getSandboxGlobal().items)
+        assertContains(shell.lines.first(), "global contacts='$id'")
+        assertEquals(listOf("bbd sandbox global", "bbd sandbox global"), shell.labels)
+    }
+
+    @Test
+    fun givenSelectedContactRows_whenSettingAndReading_thenTheModeAndUnknownStatusRoundTrip() = runTest {
+        val id = "selected:1." + "a".repeat(32)
+        val list = JSONObject(bbdFixture("sandbox-apps"))
+        val row = list.getJSONArray("apps").getJSONObject(0)
+        row.put("items", JSONObject().put("contacts", id).put("messages", id))
+        row.put("unmet", JSONObject("""{"contacts":["contacts_unknown"]}"""))
+        val shell = TestBbdRootShell(list.toString())
+        val source = RootShellBbdDataSource(shell, Dispatchers.Unconfined)
+        val app = source.listSandboxApps().single()
+        assertEquals(setOf(SandboxPart.CONTACTS_UNKNOWN), app.unmet[SandboxItem.CONTACTS])
+        assertEquals(setOf(SandboxItem.CONTACTS), app.items.keys)
+        assertEquals(id, app.items[SandboxItem.CONTACTS]?.id)
+        source.setSandboxItems("com.example.caller", 0, app.items)
+        assertContains(shell.lines.last(), "contacts='$id'")
+        assertEquals("bbd sandbox set", shell.labels.last())
+    }
+
+    @Test
     fun givenListWithUnknownItemsAndModes_whenRead_thenKeepsSupportedValues() = runTest {
         val shell = TestBbdRootShell(bbdFixture("sandbox-apps"))
 

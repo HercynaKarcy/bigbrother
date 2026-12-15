@@ -313,7 +313,7 @@ enum SandboxCommand {
     /// Set what the sandbox does to an app, item by item, as ITEM=MODE:
     /// MODE is off, on, (for location) coarse, (for location, camera and
     /// microphone) foreground, (for installed_apps) allow:pkg.one+pkg.two,
-    /// or global to follow the global settings again.
+    /// (for contacts) selected:ROW.DIGEST+ROW.DIGEST, or global to follow the global settings again.
     Set {
         package: String,
         #[arg(required = true, value_parser = parse_setting)]
@@ -322,7 +322,8 @@ enum SandboxCommand {
         #[arg(long, default_value_t = 0)]
         user: u32,
     },
-    /// The global settings; with ITEM=MODE arguments, change them.
+    /// Read the global settings or set ITEM=MODE defaults, including
+    /// contacts=selected:ROW.DIGEST+ROW.DIGEST for apps without an override.
     Global {
         #[arg(value_parser = parse_global_setting)]
         settings: Vec<(Item, Mode)>,
@@ -439,7 +440,9 @@ fn parse_setting(text: &str) -> Result<(Item, Option<Mode>), String> {
         return Ok((item, None));
     }
     let mode = Mode::parse(mode).ok_or_else(|| {
-        if mode.starts_with("allow:") {
+        if mode.starts_with("selected:") {
+            "invalid contact selection".to_owned()
+        } else if mode.starts_with("allow:") {
             "invalid visible app list".to_owned()
         } else {
             format!("{mode}: no such mode")

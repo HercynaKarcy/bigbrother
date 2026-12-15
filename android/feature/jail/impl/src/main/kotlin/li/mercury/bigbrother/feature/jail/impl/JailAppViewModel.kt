@@ -214,11 +214,14 @@ class JailAppViewModel @AssistedInject constructor(
 
     /**
      * Whether the daemon or the hook can still put [part] in place: app ops
-     * held again, or audioserver taking the answers of the permission hook.
-     * A hook that is not working or not loaded needs a restart.
+     * held again, audioserver taking permission answers, or the contacts
+     * provider acknowledging a renewed selection after a restart.
      */
     private fun recovers(part: SandboxPart): Boolean = when (part) {
-        SandboxPart.APP_OPS, SandboxPart.APP_OPS_UNKNOWN, SandboxPart.AUDIO_ANSWERS -> true
+        SandboxPart.APP_OPS, SandboxPart.APP_OPS_UNKNOWN, SandboxPart.AUDIO_ANSWERS,
+        SandboxPart.CONTACTS_HOOK, SandboxPart.CONTACTS_UNKNOWN,
+        -> true
+
         else -> false
     }
 
@@ -234,12 +237,13 @@ class JailAppViewModel @AssistedInject constructor(
 
     /**
      * Sets [item] to [mode], or with null to follow the global settings.
-     * Saving a visibility list makes it independent of future global changes,
+     * Saving a contact or app list makes it independent of later global changes,
      * even when the lists match. Other items follow the global setting when
      * the chosen mode matches it.
      */
     fun choose(item: SandboxItem, mode: SandboxMode?) {
-        change(mapOf(item to mode?.takeIf { item == SandboxItem.INSTALLED_APPS || it != uiState.value.globalMode(item) }))
+        val pinned = item == SandboxItem.INSTALLED_APPS || item == SandboxItem.CONTACTS
+        change(mapOf(item to mode?.takeIf { pinned || it != uiState.value.globalMode(item) }))
     }
 
     /**
@@ -533,8 +537,8 @@ class JailAppViewModel @AssistedInject constructor(
     /** The app, while it is in the sandbox: once it has left, nothing is changed. */
     private fun shownApp(): SandboxedApp? = uiState.value.takeUnless { it.left }?.app
 
-    fun saveVisibleApps(mode: SandboxMode, onResult: (LoadFailure?) -> Unit) {
-        change(mapOf(SandboxItem.INSTALLED_APPS to mode), onResult)
+    fun saveSelection(item: SandboxItem, mode: SandboxMode, onResult: (LoadFailure?) -> Unit) {
+        change(mapOf(item to mode), onResult)
     }
 
     private fun change(changes: Map<SandboxItem, SandboxMode?>, onResult: ((LoadFailure?) -> Unit)? = null) {

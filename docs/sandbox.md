@@ -51,7 +51,8 @@ any way.
 | --- | --- | --- | --- |
 | Shared storage | A directory of its own in place of `/storage/emulated/<user>`, empty at first, which it can write to. Its own `Android/data`, `obb` and `media` directories stay. Other volumes (SD cards) are empty. A file chosen for it in the system's file picker is open to it for that use only. | Mounts made in the app's mount namespace as it starts; a hook in system_server for the files picked through the system | root; LSPosed or Vector for picked files |
 | Kernel information | `/proc/cpuinfo` without what names the chip | The same mounts | root |
-| Personal data | Nothing: contacts, calendar, messages, call log, accounts, location, clipboard, camera, microphone, body sensors, media, usage statistics, nearby devices | App ops set to "ignored" for the app's uid; for an approximate location, the precise location permission revoked | root |
+| Contacts | An empty list by default or [selected contact details](#selected-contacts) | App ops for an empty list, a read-only view for selected details | root, plus LSPosed or Vector for selected details |
+| Personal data | No access to calendar, messages, call log, accounts, location, clipboard, camera, microphone, body sensors, media, usage statistics, nearby devices | App ops set to "ignored" for the app's uid; for an approximate location, the precise location permission revoked | root |
 | Other apps' notifications, the screen | Nothing: its notification listeners and accessibility services lose the access the user gave them, which comes back when it leaves | The access taken as a permission is, and given back | root |
 | Identity | A stable ANDROID_ID per app, an advertising ID of zeros and a filtered list of installed apps with optional exceptions | Hooks in system_server | LSPosed or Vector |
 | Network | No connection: what the app sends is refused at once, but for what it sends to the device itself, and the names it looks up are not asked for. Off unless turned on | A rule in the kernel's packet filter, which looks the socket's uid up in a list; a mount over the socket of the system's resolver in the app's processes | root |
@@ -107,7 +108,7 @@ using the app" does:
 | --- | --- | --- |
 | `storage` | Shared storage of its own; an empty media library; picked files for that use only | off, on, selected_photos |
 | `cpu_info` | `/proc/cpuinfo` without what names the chip | off, on |
-| `contacts` | No contacts | off, on |
+| `contacts` | No contacts by default, or read-only access to selected details | off, on, [selected](#selected-contacts) |
 | `messages` | No messages or call log | off, on |
 | `calendar` | No calendar | off, on |
 | `clipboard` | An empty clipboard | off, on, ask (per app) |
@@ -146,6 +147,72 @@ $bbd sandbox set com.example.app microphone=foreground
 $bbd sandbox set com.example.app camera=global   # follows the global settings again
 $bbd sandbox set com.example.app network=on      # no network
 ```
+
+### Selected contacts
+
+In **Jail › Global settings › Contacts**, choose **Selected contacts only**.
+Expand a contact and select individual names, phone numbers or email
+addresses. **Preview** shows the selected fields. **Save** applies the list
+to all isolated apps that follow this setting, including apps added later.
+
+To give one app a different list, open **Contacts** on its Jail page.
+Choose **Customize for this app** if it follows a global list, or
+**Selected contacts only** to start a new list. An app keeps its own list
+even when it matches the global list. Choose **Empty list** to share
+nothing with that app, or reset the item to follow the global setting.
+Either preset clears the global list and keeps individual lists.
+
+The picker reads the primary user's contacts when it opens. It keeps the
+values in memory and saves only references to selected fields. If a field
+changes, select it again to share the new value.
+Read-only access requires the LSPosed or Vector hook in the system contacts
+provider. The app must have its own UID on the primary user and Android
+permission to read contacts.
+
+The CLI uses `contacts=on` for the ordinary empty list enforced by app ops.
+`contacts=off` leaves access to Android. The provider returns no rows for
+`contacts=selected:` without any references.
+
+```sh
+$bbd sandbox global "contacts=selected:$name+$phone"
+$bbd sandbox set com.example.app "contacts=selected:$phone"
+$bbd sandbox set com.example.app contacts=global
+```
+
+Each selected field is a ContactsContract.Data row. Add the row references
+after `selected:`, separated by `+`. `ContactGrant.forRow` produces a
+reference from the row ID, raw contact ID, contact ID, data version, MIME
+type and value. The saved reference contains the row ID and the first 128 bits
+of a SHA-256 digest. Treat these references as private. A change to any of
+those fields invalidates the reference. Each list can contain up to 48
+rows. Up to 128 primary-user installations can use selections. Saving a
+global selection counts followers and individual selections, including
+apps temporarily outside Jail.
+
+Without a matching name the view uses a selected detail for display. The hook
+answers common list, detail, filter and lookup queries from the validated
+rows. It supports a subset of provider selections. Unsupported queries return
+no rows. Photos, files, notes and edits are unavailable in this view.
+
+When the hook is unavailable, an app with Android contacts access can read
+the full address book. This includes startup and recovery. The existing
+provider crash guard skips hook installation after three starts within five
+minutes. The hook can return on a later provider start outside that window.
+While a selection is active, the helper holds a reference to the provider
+and watches for its death. The provider drops its selection on helper death
+or after 30 seconds of awake time without a renewal. The daemon renews every
+10 seconds while a selection is active and requests a refresh when the
+helper or provider restarts. Removing the last selection sends a clear
+immediately. A failed clear is retried until the lease expires.
+
+A new query sees the updated view. Previously
+returned data, including open cursors and app caches, cannot be withdrawn.
+
+`bbd sandbox list --json` checks the live provider for each selection.
+An unmet `contacts_hook` indicates a missing or inactive selection.
+`contacts_unknown` means the check could not be completed. This check covers
+provider policy delivery. It cannot certify other providers, vendor services
+or copies of contacts held elsewhere.
 
 ### Installed apps
 
