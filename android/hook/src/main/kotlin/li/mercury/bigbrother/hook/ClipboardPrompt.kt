@@ -30,7 +30,6 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Handler
-import android.os.HandlerThread
 import android.os.SystemClock
 import android.view.Window
 import android.view.WindowManager
@@ -39,7 +38,7 @@ import li.mercury.bigbrother.hook.ClipboardConsent.Request
 /** Own the window exclusively on a separate looper. A blocked reader may be its app's UI thread. */
 internal class ClipboardPrompt(private val gate: ClipboardConsent, private val module: String, private val failed: () -> Unit) {
     private val handler by lazy {
-        val thread = HandlerThread("BigBrother clipboard")
+        val thread = HookThreads.handlerThread("BigBrother clipboard") { teardownOnCrash() }
         thread.start()
         Handler(thread.looper)
     }
@@ -55,9 +54,13 @@ internal class ClipboardPrompt(private val gate: ClipboardConsent, private val m
         // A broadcast already queued for a closed window must not affect its replacement.
         val leave = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (owner === r) {
-                    gate.cancel(r)
-                    close(r)
+                try {
+                    if (owner === r) {
+                        gate.cancel(r)
+                        close(r)
+                    }
+                } catch (_: Throwable) {
+                    failed()
                 }
             }
         }
@@ -85,7 +88,16 @@ internal class ClipboardPrompt(private val gate: ClipboardConsent, private val m
     fun dismiss(r: Request) {
         try {
             handler.removeCallbacksAndMessages(r)
-            if (!handler.post { close(r) }) failed()
+            if (!handler.post {
+                    try {
+                        close(r)
+                    } catch (_: Throwable) {
+                        failed()
+                    }
+                }
+            ) {
+                failed()
+            }
         } catch (_: Throwable) {
             failed()
         }
@@ -215,6 +227,27 @@ internal class ClipboardPrompt(private val gate: ClipboardConsent, private val m
         val label = strings.getString(R.string.clipboard_countdown, (remaining + 999L) / 1000L)
         panel.setCountdown(label)
         handler.postDelayed({ protect(r) { countdown(r, strings, panel, foreground) } }, r, minOf(250L, remaining))
+    }
+
+    /**
+     * Runs synchronously on the failing looper thread before it exits so a
+     * visible full-screen dialog is never left stranded after a crash.
+     */
+    private fun teardownOnCrash() {
+        val active = owner
+        if (active != null) {
+            try {
+                gate.cancel(active)
+            } catch (_: Throwable) {
+                // Continue tearing down the window even if gate cancellation throws.
+            }
+            try {
+                close(active)
+            } catch (_: Throwable) {
+                // Best-effort cleanup before the looper exits.
+            }
+        }
+        failed()
     }
 
     private fun close(r: Request) {
