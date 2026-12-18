@@ -35,7 +35,7 @@ fn what_is_not_known_or_not_allowed_is_left_out() {
     assert_eq!(settings.to_text(), "location=coarse,camera=off");
     let mut settings = Settings::default();
     assert!(settings.set(Item::Camera, Some(Mode::Coarse)).is_err());
-    assert_eq!(parse_mode("deny"), None);
+    assert_eq!(Mode::parse("deny"), None);
     // Foreground is for what Android grants while an app is in use.
     for item in [Item::Location, Item::Camera, Item::Microphone] {
         settings.set(item, Some(Mode::Foreground)).unwrap();
@@ -105,13 +105,15 @@ fn recording_reports_when_dns_names_are_unavailable() {
     assert!(items.unmet(&names, |_| true).is_empty());
 }
 
-#[test]
-fn an_item_is_in_effect_only_with_all_its_parts() {
-    let all = InPlace {
+fn all_parts() -> InPlace {
+    InPlace {
         mounts: true,
         android_id_hook: true,
         app_list_hook: true,
+        visible_apps_hook: true,
         uri_grants_hook: true,
+        contacts_hook: true,
+        clipboard_hook: true,
         ad_id_hook: true,
         permissions_hook: true,
         legacy_access_hook: true,
@@ -125,7 +127,12 @@ fn an_item_is_in_effect_only_with_all_its_parts() {
         recording: true,
         dns_names: true,
         readback: true,
-    };
+    }
+}
+
+#[test]
+fn an_item_is_in_effect_only_with_all_its_parts() {
+    let all = all_parts();
     let items = Settings::all_on();
     assert!(items.unmet(&all, |_| true).is_empty());
 
@@ -156,7 +163,7 @@ fn an_item_is_in_effect_only_with_all_its_parts() {
         unmet[&Item::InstalledApps],
         [Part::AppOps, Part::AppListHook]
     );
-    assert_eq!(unmet[&Item::ClipboardAccounts], [Part::AppOps]);
+    assert_eq!(unmet[&Item::Accounts], [Part::AppOps]);
 
     // Read back: the app is granted what the items withhold.
     let read = InPlace {
@@ -186,7 +193,7 @@ fn an_item_is_in_effect_only_with_all_its_parts() {
         ]
     );
     assert_eq!(
-        unmet[&Item::ClipboardAccounts],
+        unmet[&Item::Accounts],
         [Part::AppOps, Part::PermissionsHook, Part::KeptAnswersHook]
     );
     assert_eq!(unmet[&Item::Camera], [Part::AppOps]);
@@ -195,25 +202,7 @@ fn an_item_is_in_effect_only_with_all_its_parts() {
 
 #[test]
 fn an_item_is_not_in_effect_while_a_native_service_keeps_an_answer_that_grants_it() {
-    let parts = InPlace {
-        mounts: true,
-        android_id_hook: true,
-        app_list_hook: true,
-        uri_grants_hook: true,
-        ad_id_hook: true,
-        permissions_hook: true,
-        legacy_access_hook: true,
-        audio_answers: true,
-        projection_hook: true,
-        groups_hook: true,
-        kept_answers_hook: true,
-        kept: [false; 2],
-        packet_filter: true,
-        network_dns: true,
-        recording: true,
-        dns_names: true,
-        readback: true,
-    };
+    let parts = all_parts();
     let items = Settings::all_on();
     assert!(items.unmet(&parts, |_| true).is_empty());
 
@@ -260,7 +249,10 @@ fn the_logs_are_kept_only_once_a_starting_process_is_left_without_their_group() 
         mounts: true,
         android_id_hook: true,
         app_list_hook: true,
+        visible_apps_hook: true,
         uri_grants_hook: true,
+        contacts_hook: true,
+        clipboard_hook: true,
         ad_id_hook: true,
         permissions_hook: true,
         legacy_access_hook: true,
@@ -314,7 +306,7 @@ fn the_logs_are_kept_only_once_a_starting_process_is_left_without_their_group() 
     for item in Item::ALL {
         own.set(item, Some(Mode::Off)).unwrap();
     }
-    own.set(Item::ClipboardAccounts, Some(Mode::On)).unwrap();
+    own.set(Item::Accounts, Some(Mode::On)).unwrap();
     assert!(own.over(&Settings::all_on()).withheld_groups().is_empty());
     own.set(Item::Location, Some(Mode::Foreground)).unwrap();
     assert_eq!(own.over(&Settings::all_on()).withheld_groups(), [LOG_GROUP]);
@@ -326,7 +318,10 @@ fn the_projection_hook_is_needed_only_for_an_app_allowed_to_skip_the_question() 
         mounts: true,
         android_id_hook: true,
         app_list_hook: true,
+        visible_apps_hook: true,
         uri_grants_hook: true,
+        contacts_hook: true,
+        clipboard_hook: true,
         ad_id_hook: true,
         permissions_hook: true,
         legacy_access_hook: true,
@@ -372,7 +367,10 @@ fn the_permission_hook_is_needed_only_where_the_system_gives_what_an_item_withho
         mounts: true,
         android_id_hook: true,
         app_list_hook: true,
+        visible_apps_hook: true,
         uri_grants_hook: true,
+        contacts_hook: true,
+        clipboard_hook: true,
         ad_id_hook: true,
         permissions_hook: false,
         legacy_access_hook: true,
@@ -408,7 +406,7 @@ fn the_permission_hook_is_needed_only_where_the_system_gives_what_an_item_withho
     let accounts = "android.permission.GET_ACCOUNTS_PRIVILEGED";
     let unmet = items.unmet(&without_hook, |name| name != accounts);
     assert_eq!(unmet.len(), 2);
-    assert_eq!(unmet[&Item::ClipboardAccounts], [Part::PermissionsHook]);
+    assert_eq!(unmet[&Item::Accounts], [Part::PermissionsHook]);
     assert_eq!(unmet[&Item::DeviceIds], [Part::PermissionsHook]);
 
     // With the hook, the system answers the app does not hold it.
@@ -447,7 +445,7 @@ fn the_permission_hook_is_needed_only_where_the_system_gives_what_an_item_withho
         Some(vec![Part::AppOps, Part::PermissionsHook])
     );
     assert!(unmet.values().all(|parts| parts == &[Part::AppOps]));
-    assert!(unmet.contains_key(&Item::ClipboardAccounts));
+    assert!(unmet.contains_key(&Item::Accounts));
 
     // The helper looks at every permission withheld.
     let looked_at = withheld_by_items();
@@ -490,32 +488,14 @@ fn the_notifications_and_the_screen_are_taken_as_permissions_are() {
         [NOTIFICATION_ACCESS, SCREEN_ACCESS]
     );
     // In effect only while the helper keeps the access taken.
-    let all = InPlace {
-        mounts: true,
-        android_id_hook: true,
-        app_list_hook: true,
-        uri_grants_hook: true,
-        ad_id_hook: true,
-        permissions_hook: true,
-        legacy_access_hook: true,
-        audio_answers: true,
-        projection_hook: true,
-        groups_hook: true,
-        kept_answers_hook: true,
-        kept: [false; 2],
-        packet_filter: true,
-        network_dns: true,
-        recording: true,
-        dns_names: true,
-        readback: true,
-    };
+    let all = all_parts();
     assert!(items.unmet(&all, |_| true).is_empty());
     let unmet = items.unmet(&all, |name| name != SCREEN_ACCESS);
     assert_eq!(unmet.len(), 1);
     assert_eq!(unmet[&Item::ScreenContent], [Part::AppOps]);
     // Neither has another mode.
     for item in [Item::NotificationContent, Item::ScreenContent] {
-        assert!(!item.allows(Mode::Coarse) && !item.allows(Mode::Foreground));
+        assert!(!item.allows(&Mode::Coarse) && !item.allows(&Mode::Foreground));
     }
 }
 
@@ -568,17 +548,20 @@ fn the_hook_carries_out_its_items_that_are_on_in_list_order() {
     for item in Item::ALL {
         own.set(item, Some(Mode::Off)).unwrap();
     }
-    own.set(Item::ClipboardAccounts, Some(Mode::On)).unwrap();
+    own.set(Item::Accounts, Some(Mode::On)).unwrap();
     own.set(Item::DeviceIds, Some(Mode::On)).unwrap();
     assert_eq!(own.over(&Settings::all_on()).hooked(), [Item::DeviceIds]);
-    assert_eq!(Settings::all_on().hooked(), HOOKED);
+    assert_eq!(
+        Settings::all_on().hooked(),
+        [Item::DeviceIds, Item::InstalledApps, Item::Storage]
+    );
 }
 
 #[test]
 fn the_hook_withholds_the_permissions_of_the_items_that_are_not_off() {
     let mut own = Settings::default();
     own.set(Item::DeviceIds, Some(Mode::Off)).unwrap();
-    own.set(Item::ClipboardAccounts, Some(Mode::On)).unwrap();
+    own.set(Item::Accounts, Some(Mode::On)).unwrap();
     own.set(Item::Microphone, Some(Mode::Off)).unwrap();
     own.set(Item::ScreenContent, Some(Mode::Off)).unwrap();
     assert_eq!(
@@ -679,14 +662,14 @@ fn items_and_modes_have_stable_names() {
         let json = serde_json::to_string(&item).unwrap();
         assert_eq!(json, format!("\"{}\"", item.name()));
     }
-    assert_eq!(parse_mode("coarse"), Some(Mode::Coarse));
+    assert_eq!(Mode::parse("coarse"), Some(Mode::Coarse));
     assert_eq!(serde_json::to_string(&Mode::Coarse).unwrap(), "\"coarse\"");
-    assert_eq!(parse_mode("foreground"), Some(Mode::Foreground));
+    assert_eq!(Mode::parse("foreground"), Some(Mode::Foreground));
     assert_eq!(
         serde_json::to_string(&Mode::Foreground).unwrap(),
         "\"foreground\""
     );
-    assert_eq!(parse_mode("selected_photos"), Some(Mode::SelectedPhotos));
+    assert_eq!(Mode::parse("selected_photos"), Some(Mode::SelectedPhotos));
     assert_eq!(
         serde_json::to_string(&Mode::SelectedPhotos).unwrap(),
         "\"selected_photos\""
@@ -696,7 +679,7 @@ fn items_and_modes_have_stable_names() {
 #[test]
 fn selected_photos_is_storage_only_and_leaves_user_selected_op_unheld() {
     for item in Item::ALL {
-        assert_eq!(item.allows(Mode::SelectedPhotos), item == Item::Storage);
+        assert_eq!(item.allows(&Mode::SelectedPhotos), item == Item::Storage);
     }
     assert_eq!(
         Settings::parse("storage=selected_photos,camera=selected_photos").to_text(),
@@ -725,6 +708,8 @@ fn selected_photos_is_storage_only_and_leaves_user_selected_op_unheld() {
     let in_place = InPlace {
         mounts: true,
         uri_grants_hook: true,
+        contacts_hook: true,
+        clipboard_hook: true,
         ..InPlace::default()
     };
     assert!(
@@ -734,4 +719,207 @@ fn selected_photos_is_storage_only_and_leaves_user_selected_op_unheld() {
     );
     let unmet = selected.unmet(&in_place, |op| op != "android:read_media_images");
     assert_eq!(unmet[&Item::Storage], [Part::AppOps]);
+}
+
+#[test]
+fn old_global_and_app_clipboard_choices_split_without_changing_access() {
+    let global = Settings::parse("clipboard_accounts=off");
+    assert_eq!(global.to_text(), "accounts=off,clipboard=off");
+    let mut own = Settings::parse("clipboard_accounts=on");
+    assert_eq!(own.over(&global).mode(Item::Accounts), Mode::On);
+    own.set(Item::Clipboard, None).unwrap();
+    assert_eq!(own.over(&global).mode(Item::Clipboard), Mode::Off);
+    assert_eq!(own.to_text(), "accounts=on");
+    assert_eq!(
+        Settings::parse("clipboard=ask,clipboard_accounts=off").mode(Item::Clipboard),
+        Mode::Ask
+    );
+}
+
+#[test]
+fn asking_only_releases_the_clipboard_op_and_requires_a_live_hook() {
+    let mut items = Settings::all_on();
+    assert!(items.set(Item::Accounts, Some(Mode::Ask)).is_err());
+    let before = items.op_targets();
+    items.set(Item::Clipboard, Some(Mode::Ask)).unwrap();
+    assert_eq!(
+        items.op_targets(),
+        before
+            .into_iter()
+            .filter(|(op, _)| *op != "android:read_clipboard")
+            .collect::<Vec<_>>()
+    );
+    assert!(items.hooked().contains(&Item::Clipboard));
+    let mut parts = InPlace {
+        readback: true,
+        ..Default::default()
+    };
+    assert_eq!(
+        items.unmet(&parts, |_| true)[&Item::Clipboard],
+        [Part::ClipboardHook]
+    );
+    parts.clipboard_hook = true;
+    assert!(!items.unmet(&parts, |_| true).contains_key(&Item::Clipboard));
+    assert_eq!(Settings::parse(&items.to_text()), items);
+}
+
+#[test]
+fn a_remembered_choice_belongs_to_one_period_of_asking() {
+    let mut own = Settings::parse("clipboard=ask");
+    own.renew_clipboard_key().unwrap();
+    let key = own.clipboard_key().unwrap().to_owned();
+    assert_eq!(key.len(), 32);
+    assert_eq!(
+        serde_json::to_string(&own).unwrap(),
+        r#"{"clipboard":"ask"}"#
+    );
+    let mut other = Settings::parse(&own.to_text());
+    other.set(Item::Camera, Some(Mode::Off)).unwrap();
+    assert_eq!(
+        other.over(&Settings::default()).clipboard_key(),
+        Some(key.as_str())
+    );
+    other.renew_clipboard_key().unwrap();
+    assert_ne!(other.clipboard_key(), Some(key.as_str()));
+    other.set(Item::Clipboard, None).unwrap();
+    assert_eq!(other.clipboard_key(), None);
+    assert_eq!(other.to_text(), "camera=off");
+    assert_eq!(
+        Settings::parse("clipboard=ask,ask_key=bad").clipboard_key(),
+        None
+    );
+}
+
+#[test]
+fn visible_apps_are_an_atomic_installed_apps_mode() {
+    let mode = Mode::parse("allow:com.example.b+com.example.a+com.example.a").unwrap();
+    let text = "installed_apps=allow:com.example.a+com.example.b";
+    let global = Settings::parse(text);
+    assert_eq!(global.get(Item::InstalledApps), Some(mode.clone()));
+    assert_eq!(global.to_text(), text);
+    assert_eq!(
+        serde_json::to_string(&global).unwrap(),
+        r#"{"installed_apps":"allow:com.example.a+com.example.b"}"#
+    );
+    let mut own = Settings::default();
+    assert!(own.set(Item::Camera, Some(mode.clone())).is_err());
+    for setting in [
+        Mode::Off,
+        Mode::On,
+        Mode::parse("allow:com.example.c").unwrap(),
+    ] {
+        own.set(Item::InstalledApps, Some(setting.clone())).unwrap();
+        assert_eq!(own.over(&global).mode(Item::InstalledApps), setting);
+    }
+    own.set(Item::InstalledApps, None).unwrap();
+    let resolved = own.over(&global);
+    assert_eq!(resolved.mode(Item::InstalledApps), mode);
+    let default = Settings::default();
+    assert_eq!(resolved.op_targets(), default.op_targets());
+    assert_eq!(
+        resolved.withheld_permissions(),
+        default.withheld_permissions()
+    );
+    assert_eq!(resolved.hooked(), default.hooked());
+    let mut parts = InPlace {
+        app_list_hook: true,
+        ..Default::default()
+    };
+    let missing = |parts: &InPlace| {
+        resolved.unmet(parts, |_| true)[&Item::InstalledApps].contains(&Part::VisibleAppsHook)
+    };
+    assert!(missing(&parts));
+    assert!(
+        !default.unmet(&parts, |_| true)[&Item::InstalledApps].contains(&Part::VisibleAppsHook)
+    );
+    parts.visible_apps_hook = true;
+    assert!(!missing(&parts));
+}
+
+#[test]
+fn invalid_visible_apps_cannot_cross_the_control_or_hook_protocol() {
+    for value in [
+        "allow:",
+        "allow:+a.b",
+        "allow:a.b+",
+        "allow:a..b",
+        "allow:*.b",
+        "allow:a.b,camera=off",
+        "allow:a.b\nitems 10200 none",
+        "allow:a.b/c",
+        "allow:a.0",
+        "allow:single",
+    ] {
+        assert!(Mode::parse(value).is_none());
+        assert!(serde_json::from_value::<Mode>(serde_json::json!(value)).is_err());
+    }
+    assert!(Mode::parse(&format!("allow:a.{}", "b".repeat(255))).is_none());
+    let limit = format!("allow:{}a.bc", "a.b+".repeat(4095));
+    assert_eq!(Mode::parse(&limit).unwrap().to_string(), "allow:a.b+a.bc");
+    assert!(Mode::parse(&format!("{limit}d")).is_none());
+    let stored = Settings::parse("camera=off,installed_apps=allow:a.b+*,location=coarse");
+    assert_eq!(stored.to_text(), "location=coarse,camera=off");
+}
+
+#[test]
+fn selected_contacts_use_the_provider_and_release_both_app_ops() {
+    let mut own = Settings::default();
+    for item in Item::ALL {
+        own.set(item, Some(Mode::Off)).unwrap();
+    }
+    own.set(Item::Contacts, Some(Mode::On)).unwrap();
+    assert_eq!(own.op_targets().len(), 2);
+    let mode = Mode::parse("selected:1.0123456789abcdef0123456789abcdef").unwrap();
+    assert!(own.set(Item::Messages, Some(mode.clone())).is_err());
+    own.set(Item::Contacts, Some(mode)).unwrap();
+    assert_eq!(Settings::parse(&own.to_text()), own);
+    assert!(own.op_targets().is_empty());
+    assert!(!own.any_held_by_a_process());
+    let mut parts = InPlace::default();
+    assert_eq!(
+        own.unmet(&parts, |_| false)[&Item::Contacts],
+        [Part::ContactsHook]
+    );
+    parts.contacts_hook = true;
+    assert!(own.unmet(&parts, |_| false).is_empty());
+}
+
+#[test]
+fn contact_selections_are_canonical_and_bounded() {
+    let hash = "0123456789abcdef0123456789abcdef";
+    let mode = Mode::parse(&format!("selected:2.{hash}+1.{hash}")).unwrap();
+    assert_eq!(mode.to_string(), format!("selected:1.{hash}+2.{hash}"));
+    assert_eq!(Mode::parse("selected:").unwrap().to_string(), "selected:");
+    for bad in [
+        "1.abc",
+        "-1",
+        "",
+        "0",
+        "01",
+        "9223372036854775808",
+        "1.hello+2",
+    ] {
+        assert!(Mode::parse(&format!("selected:{bad}.{hash}")).is_none());
+    }
+    assert!(Mode::parse(&format!("selected:1.{hash}+1.{hash}")).is_none());
+    let oversized = (1..=49)
+        .map(|i| format!("{i}.{hash}"))
+        .collect::<Vec<_>>()
+        .join("+");
+    assert!(Mode::parse(&format!("selected:{oversized}")).is_none());
+}
+
+#[test]
+fn reads_the_contact_selection_protocol() {
+    for case in crate::protocol_cases::cases(
+        include_str!("../../../../testdata/protocol/contact-selection.txt"),
+        &["line", "bad"],
+        &["canonical"],
+    ) {
+        let actual = Mode::parse(&case.line).map(|mode| mode.to_string());
+        assert_eq!(
+            actual.as_deref(),
+            (case.kind == "line").then(|| case.get("canonical").unwrap_or(&case.line))
+        );
+    }
 }

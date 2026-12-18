@@ -20,7 +20,7 @@ use super::Sandbox;
 use crate::{
     sandbox::{
         Status,
-        answers::{Listed, ListedApp},
+        answers::{HookState, Listed, ListedApp},
         items::{InPlace, Part, Settings},
         target::Target,
     },
@@ -40,7 +40,11 @@ impl Sandbox {
     }
 
     /// Every entry, enabled or not.
-    pub(super) fn list(&self, writer: &SandboxStore) -> anyhow::Result<Listed> {
+    pub(super) fn list(
+        &self,
+        writer: &SandboxStore,
+        packages: &crate::packages::Packages,
+    ) -> anyhow::Result<Listed> {
         let global = self.global_read();
         let status = self.status();
         let (rules, recording) = (writer.net_rule_counts()?, writer.net_recording()?);
@@ -50,29 +54,7 @@ impl Sandbox {
             .into_iter()
             .map(|entry| {
                 let held = status.held_ops.get(&entry.uid);
-                let in_place = InPlace {
-                    mounts: status.gate && status.gated_uids.contains(&entry.uid),
-                    android_id_hook: status.hook.android_id,
-                    app_list_hook: status.hook.app_list,
-                    uri_grants_hook: status.hook.uri_grants,
-                    ad_id_hook: status.hook.ad_id,
-                    permissions_hook: status.hook.permissions,
-                    legacy_access_hook: status.hook.legacy_access,
-                    audio_answers: status.hook.audio_answers,
-                    projection_hook: status.hook.projection,
-                    groups_hook: status.hook.groups,
-                    kept_answers_hook: status.hook.kept_answers,
-                    kept: status
-                        .kept_answers
-                        .get(&entry.uid)
-                        .copied()
-                        .unwrap_or_default(),
-                    packet_filter: status.network_uids.contains(&entry.uid),
-                    network_dns: status.network_dns_uids.contains(&entry.uid),
-                    recording: status.recording_uids.contains(&entry.uid),
-                    dns_names: status.dns_uids.contains(&entry.uid),
-                    readback: held.is_some(),
-                };
+                let in_place = in_place(&status, entry.uid, packages);
                 let settings = Settings::parse(&entry.settings);
                 let items = settings.over(&global);
                 let unmet = if entry.enabled {
@@ -83,7 +65,14 @@ impl Sandbox {
                 } else {
                     BTreeMap::new()
                 };
+                let clipboard_choices = (entry.enabled
+                    && items.mode(Item::Clipboard) == crate::sandbox_item::Mode::Ask)
+                    .then(|| status.clipboard_choices.get(&entry.uid).copied())
+                    .flatten()
+                    .unwrap_or_default();
                 ListedApp {
+                    clipboard_choice: clipboard_choices.read,
+                    clipboard_write_choice: clipboard_choices.write,
                     unmet,
                     appops_checking: entry.enabled && status.checking_appops.contains(&entry.uid),
                     items,
@@ -119,7 +108,46 @@ impl Sandbox {
     }
 }
 
+fn in_place(status: &Status, uid: u32, packages: &crate::packages::Packages) -> InPlace {
+    let eligible_clipboard = super::super::contacts::eligible(
+        uid,
+        packages.packages_of(crate::packages::app_id_of(uid)),
+    );
+    InPlace {
+        mounts: status.gate && status.gated_uids.contains(&uid),
+        android_id_hook: status.hook.android_id,
+        app_list_hook: status.hook.app_list,
+        visible_apps_hook: status.hook.health.visible_apps_hook == HookState::Working,
+        contacts_hook: status.contacts_uids.contains(&uid),
+        clipboard_hook: eligible_clipboard
+            && status.hook.health.clipboard_hook == HookState::Working,
+        uri_grants_hook: status.hook.uri_grants,
+        ad_id_hook: status.hook.ad_id,
+        permissions_hook: status.hook.permissions,
+        legacy_access_hook: status.hook.legacy_access,
+        audio_answers: status.hook.audio_answers,
+        projection_hook: status.hook.projection,
+        groups_hook: status.hook.groups,
+        kept_answers_hook: status.hook.kept_answers,
+        kept: status.kept_answers.get(&uid).copied().unwrap_or_default(),
+        packet_filter: status.network_uids.contains(&uid),
+        network_dns: status.network_dns_uids.contains(&uid),
+        recording: status.recording_uids.contains(&uid),
+        dns_names: status.dns_uids.contains(&uid),
+        readback: status.held_ops.contains_key(&uid),
+    }
+}
+
 fn annotate_unmet(status: &Status, uid: u32, unmet: &mut BTreeMap<Item, Vec<Part>>) {
+    if status.contacts_unknown
+        && let Some(parts) = unmet.get_mut(&Item::Contacts)
+    {
+        for part in parts {
+            if *part == Part::ContactsHook {
+                *part = Part::ContactsUnknown;
+            }
+        }
+    }
     if status.unknown_appops.contains(&uid) {
         for part in unmet.values_mut().flatten() {
             if *part == Part::AppOps {

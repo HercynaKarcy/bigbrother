@@ -20,6 +20,7 @@ import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Contacts
@@ -38,12 +39,16 @@ import androidx.compose.material.icons.outlined.ScreenshotMonitor
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import li.mercury.bigbrother.core.model.ClipboardDecision
+import li.mercury.bigbrother.core.model.HookScope
 import li.mercury.bigbrother.core.model.SandboxHookState
 import li.mercury.bigbrother.core.model.SandboxItem
 import li.mercury.bigbrother.core.model.SandboxMode
 import li.mercury.bigbrother.core.model.SandboxPart
 import li.mercury.bigbrother.core.model.SandboxStatus
+import li.mercury.bigbrother.core.model.SandboxedApp
 import li.mercury.bigbrother.core.ui.ITEM_ORDER
 import li.mercury.bigbrother.core.ui.isModeSupported
 import li.mercury.bigbrother.core.ui.R as UiR
@@ -65,7 +70,8 @@ internal val SandboxItem.icon: ImageVector
         SandboxItem.CONTACTS -> Icons.Outlined.Contacts
         SandboxItem.MESSAGES -> Icons.Outlined.Sms
         SandboxItem.CALENDAR -> Icons.Outlined.CalendarMonth
-        SandboxItem.CLIPBOARD_ACCOUNTS -> Icons.Outlined.ContentPaste
+        SandboxItem.ACCOUNTS -> Icons.Outlined.AccountCircle
+        SandboxItem.CLIPBOARD -> Icons.Outlined.ContentPaste
         SandboxItem.LOCATION -> Icons.Outlined.LocationOn
         SandboxItem.CAMERA -> Icons.Outlined.PhotoCamera
         SandboxItem.MICROPHONE -> Icons.Outlined.Mic
@@ -88,7 +94,7 @@ private val SandboxItem.onLabel: Int
         SandboxItem.CONTACTS -> R.string.jail_item_contacts_on
         SandboxItem.MESSAGES -> R.string.jail_item_messages_on
         SandboxItem.CALENDAR -> R.string.jail_item_calendar_on
-        SandboxItem.CLIPBOARD_ACCOUNTS -> R.string.jail_item_clipboard_accounts_on
+        SandboxItem.CLIPBOARD, SandboxItem.ACCOUNTS -> R.string.jail_item_clipboard_on
         SandboxItem.LOCATION -> R.string.jail_item_location_on
         SandboxItem.CAMERA -> R.string.jail_item_camera_on
         SandboxItem.MICROPHONE -> R.string.jail_item_microphone_on
@@ -110,7 +116,8 @@ private val SandboxItem.onDetail: Int
         SandboxItem.CONTACTS -> R.string.jail_item_contacts_on_detail
         SandboxItem.MESSAGES -> R.string.jail_item_messages_on_detail
         SandboxItem.CALENDAR -> R.string.jail_item_calendar_on_detail
-        SandboxItem.CLIPBOARD_ACCOUNTS -> R.string.jail_item_clipboard_accounts_on_detail
+        SandboxItem.ACCOUNTS -> R.string.jail_item_accounts_on_detail
+        SandboxItem.CLIPBOARD -> R.string.jail_item_clipboard_on_detail
         SandboxItem.LOCATION -> R.string.jail_item_location_on_detail
         SandboxItem.CAMERA -> R.string.jail_item_camera_on_detail
         SandboxItem.MICROPHONE -> R.string.jail_item_microphone_on_detail
@@ -126,15 +133,29 @@ private val SandboxItem.onDetail: Int
 
 /** What the app gets from [item] in [mode], in a few words. */
 @Composable
-internal fun modeLabel(item: SandboxItem, mode: SandboxMode): String = stringResource(
-    when (mode) {
-        SandboxMode.ON -> item.onLabel
-        SandboxMode.COARSE -> R.string.jail_mode_coarse
-        SandboxMode.FOREGROUND -> R.string.jail_mode_foreground
-        SandboxMode.SELECTED_PHOTOS -> UiR.string.jail_mode_selected_photos
-        SandboxMode.OFF -> if (item == SandboxItem.NETWORK) R.string.jail_network_allowed_detail else R.string.jail_mode_off
-    },
-)
+internal fun modeLabel(item: SandboxItem, mode: SandboxMode): String = when (mode) {
+    is SandboxMode.SelectedContacts -> pluralStringResource(R.plurals.jail_contacts_summary, mode.rows.size, mode.rows.size)
+
+    is SandboxMode.Allow -> stringResource(R.string.jail_visible_count, mode.packages.size)
+
+    SandboxMode.ON -> stringResource(item.onLabel)
+
+    SandboxMode.COARSE -> stringResource(R.string.jail_mode_coarse)
+
+    SandboxMode.FOREGROUND -> stringResource(R.string.jail_mode_foreground)
+
+    SandboxMode.ASK -> stringResource(R.string.jail_mode_ask)
+
+    SandboxMode.SELECTED_PHOTOS -> stringResource(UiR.string.jail_mode_selected_photos)
+
+    SandboxMode.OFF -> stringResource(
+        when (item) {
+            SandboxItem.NETWORK -> R.string.jail_network_allowed_detail
+            SandboxItem.INSTALLED_APPS -> R.string.jail_visible_off
+            else -> R.string.jail_mode_off
+        },
+    )
+}
 
 /**
  * Modes offered in the UI for this item on [sdkInt]. Android 14 introduced
@@ -144,15 +165,59 @@ internal fun modeLabel(item: SandboxItem, mode: SandboxMode): String = stringRes
 internal fun SandboxItem.availableModes(
     current: SandboxMode?,
     sdkInt: Int = Build.VERSION.SDK_INT,
-): List<SandboxMode> {
-    if (this != SandboxItem.STORAGE || isModeSupported(SandboxMode.SELECTED_PHOTOS, sdkInt)) return modes
-    if (current == SandboxMode.SELECTED_PHOTOS) return modes
-    return modes.filterNot { it == SandboxMode.SELECTED_PHOTOS }
+    canAsk: Boolean = false,
+): List<SandboxMode> = modes.filter { it == current || (isModeSupported(it, sdkInt) && (it != SandboxMode.ASK || canAsk)) }
+
+@Composable
+internal fun clipboardStatus(decisions: ClipboardDecisions): String {
+    val parts = buildList {
+        decisions.read?.let { add(stringResource(R.string.jail_clipboard_read_status, clipboardChoiceLabel(it))) }
+        decisions.write?.let { add(stringResource(R.string.jail_clipboard_write_status, clipboardChoiceLabel(it))) }
+    }
+    return if (parts.isEmpty()) {
+        stringResource(R.string.jail_mode_ask)
+    } else {
+        parts.joinToString(stringResource(UiR.string.dot_separator))
+    }
+}
+
+@Composable
+private fun clipboardChoiceLabel(choice: ClipboardDecision): String {
+    val timed = choice.untilElapsedMillis > 0L
+    return stringResource(
+        when {
+            timed && choice.allowed -> R.string.jail_clipboard_timed_allow
+            timed -> R.string.jail_clipboard_timed_deny
+            choice.allowed -> R.string.jail_clipboard_always_allow
+            else -> R.string.jail_clipboard_always_deny
+        },
+    )
+}
+
+@Composable
+internal fun unmetItemReason(item: SandboxItem, unmet: Set<SandboxPart>, hookHealth: Map<SandboxPart, SandboxHookState>, systemScope: HookScope): String {
+    val reason = stringResource(notInEffect(item, unmet, hookHealth, systemScope))
+    return if (SandboxPart.MOUNT_LAUNCH_REFUSED in unmet) {
+        stringResource(R.string.jail_mount_launch_refused, reason)
+    } else {
+        reason
+    }
 }
 
 /** A missing mount or packet filter changes what the whole item can do. */
 @StringRes
-internal fun notInEffect(item: SandboxItem, unmet: Set<SandboxPart>, hookHealth: Map<SandboxPart, SandboxHookState>): Int = when {
+internal fun notInEffect(item: SandboxItem, unmet: Set<SandboxPart>, hookHealth: Map<SandboxPart, SandboxHookState>, systemScope: HookScope = HookScope.UNKNOWN): Int = when {
+    SandboxPart.VISIBLE_APPS_HOOK in unmet -> when (hookHealth[SandboxPart.VISIBLE_APPS_HOOK]) {
+        SandboxHookState.NOT_LOADED, null -> R.string.jail_not_in_effect_until_restart
+        else -> R.string.jail_visible_unavailable_hook
+    }
+
+    SandboxPart.CONTACTS_HOOK in unmet -> R.string.jail_contacts_inactive
+
+    SandboxPart.CONTACTS_UNKNOWN in unmet -> R.string.jail_contacts_unknown
+
+    SandboxPart.CLIPBOARD_HOOK in unmet -> R.string.jail_ask_unavailable
+
     SandboxPart.PACKET_FILTER in unmet -> R.string.jail_not_in_effect_packet_filter
 
     item == SandboxItem.NETWORK -> R.string.jail_not_in_effect_resolver
@@ -167,7 +232,7 @@ internal fun notInEffect(item: SandboxItem, unmet: Set<SandboxPart>, hookHealth:
 
     unmet.any { it in HOOK_PARTS } -> when (hookFailure(unmet, hookHealth)) {
         SandboxHookState.NOT_LOADED -> {
-            if (anyHookLoaded(hookHealth)) R.string.jail_not_in_effect_until_restart else R.string.jail_not_in_effect_hook
+            if (needsSystemRestart(systemScope, hookHealth)) R.string.jail_not_in_effect_until_restart else R.string.jail_not_in_effect_hook
         }
 
         SandboxHookState.INCOMPATIBLE -> R.string.jail_hook_incompatible
@@ -201,8 +266,32 @@ private val HOOK_PARTS = setOf(
 /** The hooks not in place on this device, whichever items need them. */
 internal fun SandboxStatus.unmetHooks(): Set<SandboxPart> = HOOK_PARTS.filterTo(mutableSetOf(), ::lacks)
 
-/** Whether system_server already loaded an earlier version of the hook, so a restart suffices. */
-internal fun anyHookLoaded(health: Map<SandboxPart, SandboxHookState>): Boolean = health.values.any { it != SandboxHookState.NOT_LOADED }
+/** Some frameworks do not expose scope. A working sibling then points to an older loaded module. */
+internal fun needsSystemRestart(scope: HookScope, health: Map<SandboxPart, SandboxHookState>): Boolean = when (scope) {
+    HookScope.EXCLUDED -> false
+    HookScope.SELECTED, HookScope.LOADED -> true
+    HookScope.UNKNOWN -> health.any { (part, state) -> part in HOOK_PARTS && state != SandboxHookState.NOT_LOADED }
+}
+
+/**
+ * Whether this app's page can choose clipboard prompts: working hook on the primary user,
+ * false to show why it is unavailable (including secondary-user apps inheriting global Ask),
+ * or null to omit Ask altogether for secondary-user apps not in Ask mode.
+ */
+internal fun SandboxedApp.canAskForClipboard(): Boolean? = when {
+    userId == 0 -> hookHealth[SandboxPart.CLIPBOARD_HOOK] == SandboxHookState.WORKING
+    modeOf(SandboxItem.CLIPBOARD) == SandboxMode.ASK -> false
+    else -> null
+}
+
+@StringRes
+internal fun askHint(scope: HookScope, health: Map<SandboxPart, SandboxHookState>): Int = when (health[SandboxPart.CLIPBOARD_HOOK]) {
+    SandboxHookState.WORKING -> R.string.jail_ask_unavailable
+    SandboxHookState.NOT_LOADED -> if (needsSystemRestart(scope, health)) R.string.jail_not_in_effect_until_restart else R.string.jail_hook_missing
+    SandboxHookState.INCOMPATIBLE -> R.string.jail_hook_incompatible
+    SandboxHookState.DEGRADED -> R.string.jail_hook_degraded
+    else -> R.string.jail_hook_status_unknown
+}
 
 internal fun hookFailure(unmet: Set<SandboxPart>, health: Map<SandboxPart, SandboxHookState>): SandboxHookState? {
     val states = unmet.filter { it in HOOK_PARTS }.map { health[it] }
@@ -236,9 +325,12 @@ internal fun resetLabel(item: SandboxItem, mode: SandboxMode): String = when {
 @Composable
 internal fun modeDetail(item: SandboxItem, mode: SandboxMode): String = stringResource(
     when (mode) {
+        is SandboxMode.SelectedContacts -> R.string.jail_contacts_detail
+        is SandboxMode.Allow -> R.string.jail_visible_detail
         SandboxMode.ON -> item.onDetail
         SandboxMode.COARSE -> R.string.jail_mode_coarse_detail
         SandboxMode.FOREGROUND -> R.string.jail_mode_foreground_detail
+        SandboxMode.ASK -> R.string.jail_mode_ask_detail
         SandboxMode.SELECTED_PHOTOS -> R.string.jail_mode_selected_photos_detail
         SandboxMode.OFF -> error("Off is chosen with the switch")
     },

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+     Copyright (C) 2026 Mercury Li
+
+     This program is free software: you can redistribute it and/or modify
+     it under the terms of the GNU General Public License version 3 as
+     published by the Free Software Foundation.
+
+     This program is distributed in the hope that it will be useful,
+     but WITHOUT ANY WARRANTY; without even the implied warranty of
+     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+     GNU General Public License for more details.
+
+     You should have received a copy of the GNU General Public License
+     along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+<resources>
+    <string name="clipboard_request">%1$s 想要讀取剪貼簿</string>
+    <string name="clipboard_deny">拒絕</string>
+    <string name="clipboard_allow">允許</string>
+    <string name="clipboard_once">僅本次</string>
+    <string name="clipboard_minutes">%1$d 分鐘</string>
+    <string name="clipboard_hour">1 小時</string>
+    <string name="clipboard_always">永遠</string>
+    <string name="clipboard_countdown">拒絕 (%1$d秒)</string>
+    <string name="clipboard_write_request">%1$s 想要寫入剪貼簿</string>
+    <string name="clipboard_clear_request">%1$s 想要清除剪貼簿</string>
+    <string name="clipboard_write_sensitive">敏感內容</string>
+    <string name="clipboard_write_non_text">非文字內容</string>
+</resources>

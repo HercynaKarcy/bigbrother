@@ -31,7 +31,7 @@ class SandboxRulesTest {
             "com.android.server.pm.PackageSetting",
             "int",
         )
-        assertEquals(FilterArguments(callingUid = 0, target = 2), locateFilterArguments(HookSignature("boolean", types)))
+        assertEquals(FilterArguments(callingUid = 0, target = 2, userId = 3), locateFilterArguments(HookSignature("boolean", types)))
     }
 
     @Test
@@ -43,7 +43,7 @@ class SandboxRulesTest {
             "com.android.server.pm.pkg.PackageStateInternal",
             "int",
         )
-        assertEquals(FilterArguments(callingUid = 1, target = 3), locateFilterArguments(HookSignature("boolean", types)))
+        assertEquals(FilterArguments(callingUid = 1, target = 3, userId = 4), locateFilterArguments(HookSignature("boolean", types)))
     }
 
     @Test
@@ -54,7 +54,7 @@ class SandboxRulesTest {
             "com.android.server.pm.PackageSetting",
             "int",
         )
-        assertEquals(FilterArguments(callingUid = 0, target = 2), locateFilterArguments(HookSignature("boolean", types)))
+        assertEquals(FilterArguments(callingUid = 0, target = 2, userId = 3), locateFilterArguments(HookSignature("boolean", types)))
     }
 
     @Test
@@ -76,25 +76,58 @@ class SandboxRulesTest {
     }
 
     @Test
+    fun givenDifferentUserLists_whenTargetsShareAnAppId_thenOnlyExactNamesPassThrough() {
+        val entries = parseSandboxList(
+            """
+            10205 00000000000000aa
+            visible 10205 com.example.one+com.example.two
+            1010205 00000000000000bb
+            visible 1010205 com.example.three
+            """.trimIndent(),
+        )
+        fun hidden(uid: Int, name: String) = hideFromSandboxed(uid, 10_150, false, entries.getValue(uid).visiblePackages) { name }
+        assertFalse(hidden(10_205, "com.example.one"))
+        assertFalse(hidden(10_205, "com.example.two"))
+        assertTrue(hidden(10_205, "com.example.one.extra"))
+        assertTrue(hidden(10_205, "com.example.ONE"))
+        assertTrue(hidden(1_010_205, "com.example.one"))
+        assertFalse(hidden(1_010_205, "com.example.three"))
+    }
+
+    @Test
+    fun givenUnavailableTargetName_whenFiltering_thenTheExistingRestrictionStillApplies() {
+        assertTrue(hideFromSandboxed(10_205, 10_150, false, setOf("com.example.one")) { null })
+    }
+
+    @Test
+    fun givenSystemOrOwnPackageOrNoExceptions_whenFiltering_thenPackageNameIsNeverRead() {
+        val exceptions = setOf("com.example.one")
+        assertFalse(hideFromSandboxed(10_205, 10_150, true, exceptions) { error("system") })
+        assertFalse(hideFromSandboxed(10_205, 10_205, false, exceptions) { error("self") })
+        assertTrue(hideFromSandboxed(10_205, 10_150, false, emptySet()) { error("no exceptions") })
+    }
+
+    @Test
     fun givenSandboxedCaller_whenTargetIsAnotherApp_thenHidden() {
-        assertTrue(hideFromSandboxed(callingUid = 10_205, targetAppId = 10_150, targetIsSystem = false))
-        assertTrue(hideFromSandboxed(callingUid = 1_010_205, targetAppId = 10_150, targetIsSystem = false))
+        assertTrue(hideFromSandboxed(callingUid = 10_205, targetAppId = 10_150, targetIsSystem = false, emptySet()) { "com.example.other" })
+        assertTrue(hideFromSandboxed(callingUid = 1_010_205, targetAppId = 10_150, targetIsSystem = false, emptySet()) { "com.example.other" })
     }
 
     @Test
     fun givenSandboxedCaller_whenTargetCameWithTheSystem_thenVisibleWhateverItsAppId() {
         // The WebView, the media provider: system packages with app ids of their own.
-        assertFalse(hideFromSandboxed(callingUid = 10_205, targetAppId = 10_150, targetIsSystem = true))
+        assertFalse(hideFromSandboxed(callingUid = 10_205, targetAppId = 10_150, targetIsSystem = true, emptySet()) { "com.example.system" })
     }
 
     @Test
-    fun givenSettingsUri_whenItReturnsAndroidId_thenRecognised() {
-        assertEquals(AndroidIdQuery.TABLE, androidIdQuery(listOf("secure")))
-        assertEquals(AndroidIdQuery.ROW, androidIdQuery(listOf("secure", "android_id")))
-        assertNull(androidIdQuery(listOf("secure", "bluetooth_name")))
-        assertNull(androidIdQuery(listOf("global", "android_id")))
-        assertNull(androidIdQuery(listOf("secure", "android_id", "x")))
-        assertNull(androidIdQuery(emptyList()))
+    fun givenSettingsUri_whenParsed_thenRecognisesTablesAndRows() {
+        assertEquals(SettingsQuery.Table(SettingsTable.SECURE), parseSettingsQuery(listOf("secure")))
+        assertEquals(SettingsQuery.Row(SettingsTable.SECURE, "android_id"), parseSettingsQuery(listOf("secure", "android_id")))
+        assertEquals(SettingsQuery.Row(SettingsTable.GLOBAL, "device_name"), parseSettingsQuery(listOf("global", "device_name")))
+        assertEquals(SettingsQuery.Row(SettingsTable.SYSTEM, "bluetooth_name"), parseSettingsQuery(listOf("system", "bluetooth_name")))
+        assertNull(parseSettingsQuery(listOf("other", "android_id")))
+        assertNull(parseSettingsQuery(listOf("secure", "android_id", "x")))
+        assertNull(parseSettingsQuery(emptyList()))
     }
 
     @Test
@@ -109,19 +142,61 @@ class SandboxRulesTest {
 
     @Test
     fun givenSandboxedCaller_whenTargetIsSystemOrItself_thenVisible() {
-        assertFalse(hideFromSandboxed(callingUid = 10_205, targetAppId = 1_000, targetIsSystem = true))
-        assertFalse(hideFromSandboxed(callingUid = 10_205, targetAppId = 9_999, targetIsSystem = false))
-        assertFalse(hideFromSandboxed(callingUid = 10_205, targetAppId = 10_205, targetIsSystem = false))
+        assertFalse(hideFromSandboxed(callingUid = 10_205, targetAppId = 1_000, targetIsSystem = true, emptySet()) { "com.example.system" })
+        assertFalse(hideFromSandboxed(callingUid = 10_205, targetAppId = 9_999, targetIsSystem = false, emptySet()) { "com.example.other" })
+        assertFalse(hideFromSandboxed(callingUid = 10_205, targetAppId = 10_205, targetIsSystem = false, emptySet()) { "com.example.other" })
         // Another user's instance of the same app shares the app id.
-        assertFalse(hideFromSandboxed(callingUid = 1_010_205, targetAppId = 10_205, targetIsSystem = false))
+        assertFalse(hideFromSandboxed(callingUid = 1_010_205, targetAppId = 10_205, targetIsSystem = false, emptySet()) { "com.example.other" })
     }
 
     @Test
-    fun givenSettingsCallArguments_whenAndroidIdRead_thenRecognised() {
-        assertTrue(isAndroidIdRequest("settings", "GET_secure", "android_id"))
-        assertFalse(isAndroidIdRequest("settings", "GET_secure", "bluetooth_name"))
-        assertFalse(isAndroidIdRequest("settings", "GET_global", "android_id"))
-        assertFalse(isAndroidIdRequest("other", "GET_secure", "android_id"))
+    fun givenSettingsCallArguments_whenEvaluated_thenAppliesPerItemPolicy() {
+        assertEquals(
+            SettingsAction.Replace("0123456789abcdef"),
+            settingsCallAction("settings", "GET_secure", "android_id", "0123456789abcdef", hidesApps = false, neutralName = "Pixel"),
+        )
+        assertEquals(
+            SettingsAction.MaskIfPresent("0123456789abcdef"),
+            settingsCallAction("settings", "GET_system", "android_id", "0123456789abcdef", hidesApps = false, neutralName = "Pixel"),
+        )
+        assertEquals(
+            SettingsAction.Pass,
+            settingsCallAction("settings", "GET_global", "android_id", "0123456789abcdef", hidesApps = false, neutralName = "Pixel"),
+        )
+        assertEquals(
+            SettingsAction.MaskIfPresent("Pixel"),
+            settingsCallAction("0@settings", "GET_global", "device_name", "0123456789abcdef", hidesApps = false, neutralName = "Pixel"),
+        )
+        assertEquals(
+            SettingsAction.MaskIfPresent("Pixel"),
+            settingsCallAction("settings", "GET_secure", "bluetooth_name", "0123456789abcdef", hidesApps = false, neutralName = "Pixel"),
+        )
+        assertEquals(
+            SettingsAction.Hide,
+            settingsCallAction("settings", "GET_secure", "ad_aaid", "0123456789abcdef", hidesApps = false, neutralName = "Pixel"),
+        )
+        assertEquals(
+            SettingsAction.Hide,
+            settingsCallAction("settings", "GET_global", "virtualsim_account_rule_123", "0123456789abcdef", hidesApps = false, neutralName = "Pixel"),
+        )
+        assertEquals(
+            SettingsAction.Hide,
+            settingsCallAction("settings", "GET_secure", "miui_home_hide_app_list", androidId = null, hidesApps = true, neutralName = "Pixel"),
+        )
+        assertEquals(
+            SettingsAction.Pass,
+            settingsCallAction("settings", "GET_secure", "miui_home_hide_app_list", "0123456789abcdef", hidesApps = false, neutralName = "Pixel"),
+        )
+        assertEquals(
+            SettingsAction.Pass,
+            settingsCallAction("other", "GET_secure", "android_id", "0123456789abcdef", hidesApps = true, neutralName = "Pixel"),
+        )
+        assertEquals("Android", neutralDeviceName("  "))
+        assertEquals("Pixel 9", neutralDeviceName(" Pixel 9 "))
+        assertEquals(HookState.WORKING, combinedHealth(HookState.WORKING, HookState.WORKING))
+        assertEquals(HookState.DEGRADED, combinedHealth(HookState.WORKING, HookState.DEGRADED))
+        assertEquals(HookState.INCOMPATIBLE, combinedHealth(HookState.WORKING, HookState.INCOMPATIBLE))
+        assertEquals(HookState.INCOMPATIBLE, combinedHealth(HookState.INCOMPATIBLE, HookState.WORKING))
     }
 
     @Test
@@ -150,8 +225,16 @@ class SandboxRulesTest {
                     ownAndroidId = "device_ids" in parts,
                     hidesApps = "installed_apps" in parts,
                     isolatesStorage = "storage" in parts,
+                    clipboard = if ("clipboard" in parts) {
+                        val uid = parts[0].toInt()
+                        val key = parts.firstOrNull { it.startsWith("ask=") }?.let { ClipboardKey(uid, it.substringAfter('=')) }
+                        ClipboardPolicy(uid, null, key)
+                    } else {
+                        null
+                    },
                     // A permission has dots and an app op a colon, an item neither.
-                    withheldPermissions = parts.drop(2).filter { '.' in it || ':' in it }.toSet(),
+                    visiblePackages = parts.firstOrNull { it.startsWith("visible=") }?.substringAfter('=')?.split('+')?.toSet().orEmpty(),
+                    withheldPermissions = parts.drop(2).filter { !it.startsWith("visible=") && ('.' in it || ':' in it) }.toSet(),
                 )
             }
             assertEquals(apps, parseSandboxList(case.line), case.line)
@@ -168,7 +251,10 @@ class SandboxRulesTest {
             keys = setOf(
                 "android_id",
                 "app_list",
+                "visible_apps",
                 "uri_grants",
+                "clipboard",
+                "choice",
                 "ad_id",
                 "permissions",
                 "legacy_access",
@@ -188,7 +274,9 @@ class SandboxRulesTest {
             val text = sandboxStatusText(
                 androidId = writtenState(case.line, "android_id"),
                 appList = writtenState(case.line, "app_list"),
+                visibleApps = writtenState(case.line, "visible_apps"),
                 uriGrants = writtenState(case.line, "uri_grants"),
+                clipboard = writtenState(case.line, "clipboard"),
                 adId = writtenState(case.line, "ad_id"),
                 permissions = writtenState(case.line, "permissions"),
                 legacyAccess = writtenState(case.line, "legacy_access"),
@@ -201,7 +289,21 @@ class SandboxRulesTest {
                 kept = case.get("kept")?.split(';')?.map(::keptAnswer).orEmpty(),
                 bootId = case.get("boot")!!,
             )
-            assertEquals(case.line, text)
+            val decisions = ClipboardConsent { 1L }
+            case.get("choice")?.let { raw ->
+                val policies = mutableMapOf<Int, SandboxedUid>()
+                val choices = mutableMapOf<ClipboardDecisionKey, ClipboardChoice>()
+                for (entry in raw.split(';')) {
+                    val (uid, op, action, deadline) = entry.split(' ')
+                    val key = ClipboardKey(uid.toInt(), "a".repeat(32))
+                    policies[key.uid] = SandboxedUid("id", clipboard = ClipboardPolicy(key.uid, null, key))
+                    val operation = ClipboardOperation.entries.single { it.wire == op }
+                    choices[ClipboardDecisionKey(key, operation)] = ClipboardChoice(action == "allow", deadline.toLong())
+                }
+                val snapshot = SandboxList.Snapshot(policies, readable = true)
+                decisions.replace(snapshot, choices)
+            }
+            assertEquals(case.line, text + decisions.choiceStatus())
         }
     }
 

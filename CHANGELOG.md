@@ -2,6 +2,76 @@
 
 ## [Unreleased]
 
+## [v0.7.1] - 2026-12-17
+
+### Added
+
+- Record MediaDrm `deviceUniqueId` binder queries under `drm_id` alongside
+  other device identifiers.
+- Mask user-set `device_name` and `bluetooth_name` values with `Build.MODEL`
+  and hide vendor identifier and app-list Settings keys in Jail, including
+  redirected `Settings.System` `android_id` queries.
+
+### Changed
+
+- State the app's requested action directly across clipboard read, write and
+  clear prompts.
+- Simplify the visible-apps picker and trim redundant descriptions across Jail
+  and Settings screens, aligning the Isolation section header with its reset
+  button.
+- Respect `AppsFilterBase` implicit interaction grants in Jail's installed-app
+  visibility filter so user-initiated shares and callbacks continue working
+  while keeping Big Brother hidden, and cache package UID lookups on
+  `system_server` hot paths.
+- Harden `system_server` hooks, eBPF network/path filters, daemon `/proc`
+  parsing and control socket handling, `bbd` filesystem/base64 helpers
+  (`rustix`, `base64`), and module lifecycle scripts.
+- Update dependencies (`tokio` 1.54.2, `socket2` 0.6.7, Roborazzi 1.82.0).
+
+### Fixed
+
+- Fix a crash when selecting an empty period in the App detail Timeline
+  activity chart by rendering `InlineMessage` inside the scrolling list.
+- Fix storage refresh lifecycle races, `PackageManager` binder error handling
+  across ViewModels, `FrameworkAppOps` deadline and op resolution, and API 33+
+  broadcast receiver flags.
+
+## [v0.7.0] - 2026-12-16
+
+### Added
+
+- Add a chronological Timeline view to App detail (`bbd app-timeline`) with an
+  activity distribution chart, inline previews for executed commands, probed
+  apps and system properties, grouped file-access bursts, and direct file
+  opening from storage items. Tapping an app from the home Timeline opens its
+  Timeline tab directly.
+- Add clipboard **Ask each time** mode for isolated apps and global Jail
+  settings across Android 12–16, prompting in a Material 3 bottom sheet before
+  an app reads plain text, writes to the clipboard, or clears it. Read and
+  write choices are remembered separately with once, timed (1–60 min), or
+  always durations and can be viewed or cleared in Jail.
+- Share selected documents into an isolated app's private storage from Jail
+  (`bbd sandbox storage import`).
+- Let isolated apps read selected contacts instead of blocking the entire
+  contacts provider.
+- Allow per-app exceptions to Jail's installed-app visibility filter.
+- Show which LSPosed/Vector module scopes Big Brother requires, and publish
+  signed releases to the LSPosed module catalog.
+
+### Changed
+
+- Compact the telemetry database (schema 18) by packing per-second histories
+  into hourly `detail` blobs, folding single-second records inline on
+  `access`, storing categories as integer codes, and replacing coarse trimming
+  with fair tiered eviction across apps. Existing records, Jail settings,
+  saved grants and isolated files migrate automatically from supported
+  releases.
+- Replace `org.json` with `kotlinx-serialization-json` in the `bbd` data layer.
+- Mention Vector alongside LSPosed in documentation and UI, and display the
+  app icon cleanly in KernelSU Modules.
+- Regenerate baseline and startup profiles, and update Gradle (9.9.4), Coil
+  (3.7.0), `rusqlite` (0.44.0) and `socket2` (0.6.6).
+
 ## [v0.6.3] - 2026-12-12
 
 ### Added
@@ -312,7 +382,9 @@
   as an APK.
 - Update the installed module from the app without rebooting.
 
-[Unreleased]: https://github.com/lihenggui/bigbrother/compare/v0.6.3...main
+[Unreleased]: https://github.com/lihenggui/bigbrother/compare/v0.7.1...main
+[v0.7.1]: https://github.com/lihenggui/bigbrother/compare/v0.7.0...v0.7.1
+[v0.7.0]: https://github.com/lihenggui/bigbrother/compare/v0.6.3...v0.7.0
 [v0.6.3]: https://github.com/lihenggui/bigbrother/compare/v0.6.2...v0.6.3
 [v0.6.2]: https://github.com/lihenggui/bigbrother/compare/v0.6.1...v0.6.2
 [v0.6.1]: https://github.com/lihenggui/bigbrother/compare/v0.6.0...v0.6.1

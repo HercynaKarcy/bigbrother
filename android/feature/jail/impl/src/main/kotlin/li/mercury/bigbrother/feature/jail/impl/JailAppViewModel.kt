@@ -55,6 +55,7 @@ import li.mercury.bigbrother.core.data.repository.SandboxStorageRepository
 import li.mercury.bigbrother.core.data.toLoadFailure
 import li.mercury.bigbrother.core.model.AppInfo
 import li.mercury.bigbrother.core.model.AppSummary
+import li.mercury.bigbrother.core.model.HookScope
 import li.mercury.bigbrother.core.model.LoadFailure
 import li.mercury.bigbrother.core.model.SandboxItem
 import li.mercury.bigbrother.core.model.SandboxMode
@@ -106,6 +107,7 @@ data class JailAppUiState(
      * or uninstalled: the page leaves.
      */
     val left: Boolean = false,
+    val systemScope: HookScope = HookScope.UNKNOWN,
 ) {
     val name: String get() = info.labelOrPackageName(packageName)
 
@@ -214,11 +216,14 @@ class JailAppViewModel @AssistedInject constructor(
 
     /**
      * Whether the daemon or the hook can still put [part] in place: app ops
-     * held again, or audioserver taking the answers of the permission hook.
-     * A hook that is not working or not loaded needs a restart.
+     * held again, audioserver taking permission answers, or the contacts
+     * provider acknowledging a renewed selection after a restart.
      */
     private fun recovers(part: SandboxPart): Boolean = when (part) {
-        SandboxPart.APP_OPS, SandboxPart.APP_OPS_UNKNOWN, SandboxPart.AUDIO_ANSWERS -> true
+        SandboxPart.APP_OPS, SandboxPart.APP_OPS_UNKNOWN, SandboxPart.AUDIO_ANSWERS,
+        SandboxPart.CONTACTS_HOOK, SandboxPart.CONTACTS_UNKNOWN,
+        -> true
+
         else -> false
     }
 
@@ -228,16 +233,25 @@ class JailAppViewModel @AssistedInject constructor(
      */
     fun setOn(item: SandboxItem, on: Boolean) {
         val global = uiState.value.globalMode(item)
-        choose(item, if (on) global.takeIf { it.isOn } ?: SandboxMode.ON else SandboxMode.OFF)
+        val mode = if (on) global.takeIf { it.isOn } ?: SandboxMode.ON else SandboxMode.OFF
+        choose(item, mode.takeUnless { it == global })
     }
 
     /**
      * Sets [item] to [mode], or with null to follow the global settings.
-     * A mode the global settings already give it clears its own setting,
-     * so that it follows them again rather than keeping a copy.
+     * Saving a contact or app list makes it independent of later global changes,
+     * even when the lists match. Other items follow the global setting when
+     * the chosen mode matches it.
      */
     fun choose(item: SandboxItem, mode: SandboxMode?) {
-        change(mapOf(item to mode?.takeIf { it != uiState.value.globalMode(item) }))
+        val pinned = item == SandboxItem.INSTALLED_APPS || item == SandboxItem.CONTACTS
+        change(mapOf(item to mode?.takeIf { pinned || it != uiState.value.globalMode(item) }))
+    }
+
+    /** Clears this app's remembered clipboard prompt choice without changing custom vs global inheritance. */
+    fun clearClipboardChoice() {
+        val app = shownApp() ?: return
+        change(mapOf(SandboxItem.CLIPBOARD to app.settings[SandboxItem.CLIPBOARD]))
     }
 
     /**
@@ -531,13 +545,22 @@ class JailAppViewModel @AssistedInject constructor(
     /** The app, while it is in the sandbox: once it has left, nothing is changed. */
     private fun shownApp(): SandboxedApp? = uiState.value.takeUnless { it.left }?.app
 
-    private fun change(changes: Map<SandboxItem, SandboxMode?>) {
-        val app = shownApp() ?: return
+    fun saveSelection(item: SandboxItem, mode: SandboxMode, onResult: (LoadFailure?) -> Unit) {
+        change(mapOf(item to mode), onResult)
+    }
+
+    private fun change(changes: Map<SandboxItem, SandboxMode?>, onResult: ((LoadFailure?) -> Unit)? = null) {
+        val app = shownApp()
+        if (app == null) {
+            onResult?.invoke(LoadFailure.Operation.APP_MISSING)
+            return
+        }
         viewModelScope.launch {
             try {
                 sandboxRepository.setItems(app.packageName, app.userId, changes)
+                onResult?.invoke(null)
             } catch (e: RecordsException) {
-                load.update { it.copy(error = e.toLoadFailure()) }
+                if (onResult != null) onResult(e.toLoadFailure()) else load.update { it.copy(error = e.toLoadFailure()) }
             }
         }
     }

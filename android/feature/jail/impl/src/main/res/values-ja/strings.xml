@@ -26,7 +26,7 @@
     <string name="jail_empty_device_title">デバイスとアプリ</string>
     <string name="jail_empty_device">仮想Android IDを使用し、システムアプリだけが表示されます</string>
     <string name="jail_hook_missing_title">デバイス識別子とアプリ一覧は非表示になっていません</string>
-    <string name="jail_hook_missing">LSPosedでBig Brotherの「システムフレームワーク」スコープを有効にしてから、デバイスを再起動してください。</string>
+    <string name="jail_hook_missing">LSPosedまたはVectorでBig Brotherの「システムフレームワーク」スコープを有効にしてから、デバイスを再起動してください。</string>
     <string name="jail_gate_missing_title">ストレージとプロセッサ情報を隔離できません</string>
     <string name="jail_gate_missing">アプリの起動時に隔離を適用できません。</string>
     <string name="jail_appops_missing_title">連絡先、位置情報、カメラなどは隔離されていません</string>
@@ -60,7 +60,6 @@
     <string name="jail_release">隔離を解除</string>
     <string name="jail_records">アクセス記録</string>
     <string name="jail_section_items">隔離項目</string>
-    <string name="jail_items_summary">オンの項目では、空のデータ、仮想データ、または隔離ストレージが提供されます。オフの項目はシステムの設定に従います。</string>
     <string name="jail_reset">すべて共通設定に戻す</string>
     <string name="jail_reset_item">共通設定に戻す（%1$s）</string>
     <plurals name="jail_more_items">
@@ -74,7 +73,7 @@
     <string name="jail_choices_hidden">折りたたみ済み</string>
     <string name="jail_show_choices">選択肢を表示</string>
     <string name="jail_hide_choices">選択肢を非表示</string>
-    <string name="jail_not_in_effect_hook">未適用：LSPosedで「システムフレームワーク」を有効にし、デバイスを再起動してください</string>
+    <string name="jail_not_in_effect_hook">未適用：LSPosedまたはVectorで「システムフレームワーク」を有効にし、デバイスを再起動してください</string>
     <string name="jail_hook_unavailable">「システムフレームワーク」の制限は利用できません</string>
     <string name="jail_hook_incompatible">このAndroidバージョンではサポートされていません</string>
     <string name="jail_hook_degraded">制限が機能しなくなりました。デバイスを再起動してください。</string>
@@ -91,16 +90,15 @@
 
     <string name="jail_settings_subtitle">個別の設定がない隔離済みアプリが対象</string>
     <string name="jail_auto_isolate">新しくインストールしたアプリを隔離</string>
-    <string name="jail_auto_isolate_summary">今後インストールするアプリには以下の設定を適用します</string>
     <string name="jail_section_newly_isolated">最近自動隔離されたアプリ</string>
     <string name="jail_auto_isolated_age">自動隔離 · %1$s</string>
     <string name="jail_summary_auto_isolate">自動隔離オン</string>
     <string name="jail_preset_title">デフォルトプリセット</string>
     <string name="jail_preset_strict">厳格</string>
-    <string name="jail_preset_balanced_summary">カメラ・マイク・位置情報を使用中のみ、メディアを選択した写真と動画のみ、その他の下記項目を隔離に設定します。「ネットワークをブロック」は変更されません。</string>
-    <string name="jail_preset_balanced_summary_legacy">カメラ・マイク・位置情報を使用中のみ、その他の下記項目を隔離に設定します。「ネットワークをブロック」は変更されません。</string>
-    <string name="jail_preset_strict_summary">以下のすべての隔離項目を最も厳格な既定値に設定します。「ネットワークをブロック」は変更されません。</string>
-    <string name="jail_preset_custom_summary">カスタム設定です。プリセットを選ぶと下の項目をまとめてリセットできます。</string>
+    <string name="jail_preset_balanced_summary">カメラ・マイク・位置情報は使用中のみ、メディアは選択項目のみ、他は隔離します。</string>
+    <string name="jail_preset_balanced_summary_legacy">カメラ・マイク・位置情報は使用中のみ、他は隔離します。</string>
+    <string name="jail_preset_strict_summary">下の項目をすべて隔離します。ネットワークのブロックは維持されます。</string>
+    <string name="jail_preset_custom_summary">カスタム設定。</string>
     <string name="jail_section_status">ステータス</string>
     <string name="jail_status_title">コンポーネント</string>
     <string name="jail_status_ok">ストレージの隔離、「システムフレームワーク」のフック、ネットワークフィルタリングが有効です</string>
@@ -131,17 +129,56 @@
     <string name="jail_cancel">キャンセル</string>
 
     <string name="jail_item_storage_on">隔離ストレージ</string>
-    <string name="jail_item_storage_on_detail">アプリ専用のストレージです。最初は空で、アプリが保存したファイルはここに残ります。実際の写真、ダウンロード、ドキュメントは見えません。システムのファイル選択画面で選んだファイルに限り、その操作中だけアクセスできます。</string>
+    <string name="jail_item_storage_on_detail">専用の隔離ストレージを使用します。システムピッカーで選んだ以外の実ファイルは見えません。</string>
     <string name="jail_item_cpu_info_on">チップモデル非表示</string>
     <string name="jail_item_cpu_info_on_detail">コア数と命令セットはそのままです。チップモデルやその他の識別子は除かれます。</string>
     <string name="jail_item_contacts_on">空のリスト</string>
     <string name="jail_item_contacts_on_detail">権限は許可済みと表示されますが、連絡先の問い合わせ結果は空になります。</string>
+    <string name="jail_contacts_selected">選択した連絡先のみ</string>
+    <string name="jail_contacts_detail">選択した名前、電話番号、メールアドレスの読み取りのみを許可します。</string>
+    <string name="jail_contacts_inactive">連絡先の制限は無効です。Android の権限が適用されます。</string>
+    <string name="jail_contacts_unknown">連絡先の制限が有効か確認できませんでした。</string>
+    <string name="jail_contacts_enable">Vector または LSPosed で Big Brother の「連絡先ストレージ」を有効にして、端末を再起動してください。</string>
+    <string name="jail_contacts_restart">「連絡先ストレージ」は選択済みです。端末を再起動してモジュールを読み込んでください。</string>
+    <string name="jail_contacts_check_scope">Vector または LSPosed で Big Brother の「連絡先ストレージ」が選択されているか確認してください。</string>
+    <string name="jail_contacts_primary">連絡先を選択できるのはメインユーザーのみで、対象はそのユーザーのアプリに限られます。</string>
+    <string name="jail_contacts_manage_global">共通リストを管理</string>
+    <string name="jail_contacts_customize">このアプリ用に設定</string>
+    <string name="jail_contacts_manage">連絡先を管理</string>
+    <string name="jail_contacts_preview">プレビュー</string>
+    <string name="jail_contacts_edit">編集</string>
+    <string name="jail_contacts_replace">連絡先の選択を解除しますか？</string>
+    <string name="jail_contacts_preset">共通設定を使うアプリには空のリストが表示されます。個別のリストは変わりません。</string>
+    <string name="jail_contacts_title">連絡先を選択</string>
+    <string name="jail_contacts_search">連絡先を検索</string>
+    <string name="jail_contacts_clear">選択を解除</string>
+    <string name="jail_contacts_clear_question">すべての項目の選択を解除しますか？</string>
+    <string name="jail_contacts_remove">無効な項目を削除</string>
+    <string name="jail_contacts_empty">一致する連絡先はありません</string>
+    <string name="jail_contacts_limit">%2$d 項目中 %1$d 項目</string>
+    <string name="jail_contacts_progress">%2$d 項目中 %1$d 項目を選択</string>
+    <string name="jail_contacts_expand">連絡先の詳細を表示</string>
+    <string name="jail_contacts_collapse">連絡先の詳細を隠す</string>
+    <string name="jail_contacts_name">名前</string>
+    <string name="jail_contacts_phone">電話番号</string>
+    <string name="jail_contacts_email">メールアドレス</string>
+    <string name="jail_contacts_none">連絡先の情報が選択されていません。</string>
+    <string name="jail_contacts_preview_detail">選択した情報は読み取り専用です。アプリには Android の連絡先の権限が必要です。</string>
+    <plurals name="jail_contacts_summary">
+        <item quantity="other">%1$d 項目を選択 · 読み取り専用</item>
+    </plurals>
+    <plurals name="jail_contacts_count">
+        <item quantity="other">%1$d 件の連絡先を選択</item>
+    </plurals>
+    <plurals name="jail_contacts_missing">
+        <item quantity="other">変更または削除された %1$d 項目は共有されません。</item>
+    </plurals>
+    <string name="jail_replace_both">連絡先と表示するアプリの選択を解除しますか？</string>
     <string name="jail_item_messages_on">空のリスト</string>
     <string name="jail_item_messages_on_detail">権限は許可済みと表示されますが、メッセージと通話履歴の問い合わせ結果は空になります。</string>
     <string name="jail_item_calendar_on">空のカレンダー</string>
     <string name="jail_item_calendar_on_detail">権限は許可済みと表示されますが、カレンダーの問い合わせ結果は空になります。</string>
-    <string name="jail_item_clipboard_accounts_on">空</string>
-    <string name="jail_item_clipboard_accounts_on_detail">クリップボードとアカウントリストは空です。</string>
+    <string name="jail_item_clipboard_on">空</string>
     <string name="jail_item_location_on">位置情報なし</string>
     <string name="jail_item_location_on_detail">権限は許可済みと表示されますが、位置情報は取得できません。</string>
     <string name="jail_item_camera_on">利用不可</string>
@@ -152,8 +189,29 @@
     <string name="jail_item_body_sensors_on_detail">心拍数、歩数、身体活動は利用できません。</string>
     <string name="jail_item_device_ids_on">仮想ID</string>
     <string name="jail_item_device_ids_on_detail">アプリ専用の固定された仮想Android IDが割り当てられます。広告ID、電話番号、電話の状態を読み取ることはできません。</string>
-    <string name="jail_item_installed_apps_on">システムアプリのみ</string>
+    <string name="jail_item_installed_apps_on">システムアプリと自分自身のみ</string>
     <string name="jail_item_installed_apps_on_detail">インストール済みアプリの一覧には、システムアプリとそのアプリ自身だけが表示されます。使用状況の統計は読み取れません。</string>
+    <string name="jail_visible_count">システムアプリと自分自身 + %1$d 件</string>
+    <string name="jail_visible_unavailable_hook">例外は無効です。システムアプリとそのアプリ自身だけが表示されます。</string>
+    <string name="jail_visible_detail">選択したアプリのうち、Android が表示を許可しているものも一覧に含まれます。使用状況の統計は引き続き読み取れません。</string>
+    <string name="jail_visible_off">Android が決定</string>
+    <string name="jail_visible_off_detail">隔離をオンにすると表示するアプリを選択できます。</string>
+    <string name="jail_visible_extra">追加で選択したアプリ %1$d 件</string>
+    <string name="jail_visible_reset">共通設定に戻す</string>
+    <string name="jail_visible_inherited">共通設定に従う</string>
+    <string name="jail_visible_global">共通設定に従うアプリに追加で表示</string>
+    <string name="jail_visible_caller">「%1$s」に追加で表示</string>
+    <string name="jail_visible_customize">表示するアプリを個別に設定</string>
+    <string name="jail_visible_choose">表示するアプリを選択</string>
+    <string name="jail_visible_edit">表示するアプリを管理</string>
+    <string name="jail_visible_picker">表示するアプリ</string>
+    <string name="jail_visible_save">保存</string>
+    <string name="jail_visible_selected">選択済み (%1$d)</string>
+    <string name="jail_visible_empty">一致するアプリはありません</string>
+    <string name="jail_visible_unavailable">このプロファイルでは利用不可または非表示</string>
+    <string name="jail_visible_invalid">選択が無効か、多すぎます。一部を削除してください。</string>
+    <string name="jail_visible_discard">変更を破棄しますか？</string>
+    <string name="jail_visible_replace">表示するアプリの現在の選択を消去して続行しますか？</string>
     <string name="jail_item_nearby_devices_on">デバイスなし</string>
     <string name="jail_item_nearby_devices_on_detail">BluetoothとWi-Fiのスキャン結果は空になります。</string>
     <string name="jail_item_notification_content_on">アクセス不可</string>
@@ -277,10 +335,10 @@
         <item quantity="other">ほか%1$d件</item>
     </plurals>
     <string name="jail_net_shared">このドメインとアドレスを共有する%1$sもブロックされます。</string>
-    <string name="jail_net_own_resolver">アプリが独自に名前解決した接続には適用されません。その接続は「IPアドレス」に表示され、そこでブロックできます。</string>
+    <string name="jail_net_own_resolver">独自 DNS の通信はここでは遮断されません。「IP アドレス」からブロックできます。</string>
 
     <string name="jail_net_add_title">ドメインまたはアドレスをブロック</string>
-    <string name="jail_net_add_label">ドメイン、IPアドレス、またはアドレス:ポート</string>
+    <string name="jail_net_add_label">ドメインまたは IP アドレス</string>
     <string name="jail_net_add_supporting">ドメインを指定すると、サブドメインも対象になります。</string>
     <string name="jail_net_add_invalid">ドメインまたはIPアドレスではありません</string>
 
@@ -349,5 +407,35 @@
     </plurals>
     <plurals name="jail_storage_released_apps">
         <item quantity="other">%1$d 件のアプリ</item>
+    </plurals>
+    <string name="jail_item_clipboard_on_detail">クリップボードは空として表示されます。</string>
+    <string name="jail_item_accounts_on_detail">アカウント一覧は空として表示されます。</string>
+    <string name="jail_mode_ask">毎回確認</string>
+    <string name="jail_ask_unavailable">確認できません。Android の設定に従います。</string>
+    <string name="jail_add_files">ファイルを追加</string>
+    <string name="jail_import_to">%1$s（%2$s）にコピーしますか？</string>
+    <string name="jail_import_notice">アプリはコピーを保存、共有できます。隔離ストレージの最上位にコピーされ、既存のファイルは保持されます。</string>
+    <string name="jail_import_name">ファイル名</string>
+    <string name="jail_import_invalid">有効なファイル名と 2 GiB 以下のファイルを使用してください。</string>
+    <string name="jail_import_copy">コピー</string>
+    <string name="jail_import_cancel">キャンセル</string>
+    <string name="jail_import_busy">ファイルをコピー中</string>
+    <string name="jail_import_outcome">インポート結果</string>
+    <string name="jail_import_copied">コピー済み</string>
+    <string name="jail_import_exists">すでに存在します</string>
+    <string name="jail_import_uncertain">ファイル一覧を確認してください</string>
+    <string name="jail_import_done">完了</string>
+    <string name="jail_mode_ask_detail">クリップボードの読み書き前に確認します。応答がない場合は拒否されます。</string>
+    <string name="jail_clipboard_timed_allow">一時的に許可</string>
+    <string name="jail_clipboard_timed_deny">一時的に拒否</string>
+    <string name="jail_clipboard_always_allow">常に許可</string>
+    <string name="jail_clipboard_always_deny">常に拒否</string>
+    <string name="jail_clipboard_read_status">読み取り: %1$s</string>
+    <string name="jail_clipboard_write_status">書き込み: %1$s</string>
+    <string name="jail_clipboard_saved_title">保存済みの選択</string>
+    <string name="jail_clipboard_clear_all">すべてクリア</string>
+    <string name="jail_clipboard_clear_choice">保存済みの選択をクリア</string>
+    <plurals name="jail_clipboard_saved_count">
+        <item quantity="other">%1$d 件保存済み</item>
     </plurals>
 </resources>

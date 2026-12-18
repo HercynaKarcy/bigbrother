@@ -18,13 +18,17 @@ package li.mercury.bigbrother.core.data.bbd
 
 import li.mercury.bigbrother.core.model.BucketSize
 import li.mercury.bigbrother.core.model.Category
+import li.mercury.bigbrother.core.model.ImportResult
 import li.mercury.bigbrother.core.model.NetworkTarget
+import li.mercury.bigbrother.core.model.PickedDocument
 import li.mercury.bigbrother.core.model.SandboxItem
 import li.mercury.bigbrother.core.model.SandboxMode
 import li.mercury.bigbrother.core.model.TimeRange
+import li.mercury.bigbrother.core.model.TimeWindow
 import java.time.ZoneId
 
 internal open class TestBbdDataSource : BbdDataSource {
+    override suspend fun importSandboxFile(uid: Int, packageName: String, installId: String, document: PickedDocument, open: () -> java.io.InputStream): ImportResult = error("Unexpected import")
     override suspend fun getApps(range: TimeRange): List<BbdAppSummary> = error("Unexpected getApps call")
 
     override suspend fun getAccesses(uid: Int, category: Category?, range: TimeRange, limit: Int, offset: Int): List<BbdAccess> = error("Unexpected getAccesses call")
@@ -44,6 +48,15 @@ internal open class TestBbdDataSource : BbdDataSource {
     override suspend fun getScreenSessions(uid: Int, range: TimeRange): List<BbdScreenSession> = error("Unexpected getScreenSessions call")
 
     override suspend fun getTimeline(range: TimeRange, before: Long?, limit: Int): BbdTimelinePage = error("Unexpected getTimeline call")
+
+    override suspend fun getAppTimeline(
+        uid: Int,
+        range: TimeRange,
+        cursor: String?,
+        limit: Int,
+        includeActivity: Boolean,
+        window: TimeWindow?,
+    ): BbdAppTimelinePage = error("Unexpected getAppTimeline call")
 
     override suspend fun getRecorderStatus(): BbdRecorderStatus = error("Unexpected getRecorderStatus call")
 

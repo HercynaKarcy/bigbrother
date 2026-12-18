@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+     Copyright (C) 2026 Mercury Li
+
+     This program is free software: you can redistribute it and/or modify
+     it under the terms of the GNU General Public License version 3 as
+     published by the Free Software Foundation.
+
+     This program is distributed in the hope that it will be useful,
+     but WITHOUT ANY WARRANTY; without even the implied warranty of
+     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+     GNU General Public License for more details.
+
+     You should have received a copy of the GNU General Public License
+     along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+<resources>
+    <string name="clipboard_request">%1$s quer ler a área de transferência</string>
+    <string name="clipboard_deny">Negar</string>
+    <string name="clipboard_allow">Permitir</string>
+    <string name="clipboard_once">1 vez</string>
+    <string name="clipboard_minutes">%1$d min</string>
+    <string name="clipboard_hour">1 h</string>
+    <string name="clipboard_always">Sempre</string>
+    <string name="clipboard_countdown">Negar (%1$ds)</string>
+    <string name="clipboard_write_request">%1$s quer gravar na área de transferência</string>
+    <string name="clipboard_clear_request">%1$s quer limpar a área de transferência</string>
+    <string name="clipboard_write_sensitive">Conteúdo sensível</string>
+    <string name="clipboard_write_non_text">Conteúdo não textual</string>
+</resources>

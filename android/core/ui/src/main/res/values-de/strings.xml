@@ -74,6 +74,7 @@
     <string name="topic_enabled_services_title">Aktivierte Eingabemethoden und Barrierefreiheitsdienste</string>
     <string name="topic_sensors_title">Sensoren</string>
     <string name="topic_android_id_title">Android ID</string>
+    <string name="topic_drm_id_title">DRM-Geräte-ID</string>
     <string name="topic_device_name_title">Gerätename</string>
     <string name="topic_camera_title">Kamera</string>
     <string name="topic_microphone_title">Mikrofon</string>
@@ -229,7 +230,8 @@
     <string name="jail_item_contacts">Kontakte</string>
     <string name="jail_item_messages">Nachrichten und Anrufliste</string>
     <string name="jail_item_calendar">Kalender</string>
-    <string name="jail_item_clipboard_accounts">Zwischenablage und Konten</string>
+    <string name="jail_item_clipboard">Zwischenablage</string>
+    <string name="jail_item_accounts">Konten</string>
     <string name="jail_item_location">Standort</string>
     <string name="jail_item_camera">Kamera</string>
     <string name="jail_item_microphone">Mikrofon</string>
@@ -250,4 +252,9 @@
     <string name="jail_mode_selected_photos">Ausgewählte Fotos und Videos</string>
     <string name="jail_summary_no_network">Kein Netzwerk</string>
     <string name="jail_summary_recording">Verbindungen werden aufgezeichnet</string>
+    <string name="scopes_missing">Nicht ausgewählte Bereiche · %1$d</string>
+    <string name="scopes_restart">Gerät neu starten</string>
+    <string name="scopes_unknown">Modulbereich unbekannt</string>
+    <string name="scopes_selected">Alle Bereiche ausgewählt</string>
+    <string name="scopes_hide">Hinweis ausblenden</string>
 </resources>

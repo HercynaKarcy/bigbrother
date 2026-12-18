@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+     Copyright (C) 2026 Mercury Li
+
+     This program is free software: you can redistribute it and/or modify
+     it under the terms of the GNU General Public License version 3 as
+     published by the Free Software Foundation.
+
+     This program is distributed in the hope that it will be useful,
+     but WITHOUT ANY WARRANTY; without even the implied warranty of
+     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+     GNU General Public License for more details.
+
+     You should have received a copy of the GNU General Public License
+     along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+<resources>
+    <string name="clipboard_request">%1$s хочет прочитать буфер обмена</string>
+    <string name="clipboard_deny">Запретить</string>
+    <string name="clipboard_allow">Разрешить</string>
+    <string name="clipboard_once">1 раз</string>
+    <string name="clipboard_minutes">%1$d мин</string>
+    <string name="clipboard_hour">1 ч</string>
+    <string name="clipboard_always">Всегда</string>
+    <string name="clipboard_countdown">Запретить (%1$dс)</string>
+    <string name="clipboard_write_request">%1$s хочет записать в буфер обмена</string>
+    <string name="clipboard_clear_request">%1$s хочет очистить буфер обмена</string>
+    <string name="clipboard_write_sensitive">Конфиденциальное содержимое</string>
+    <string name="clipboard_write_non_text">Нетекстовое содержимое</string>
+</resources>

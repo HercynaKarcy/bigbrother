@@ -44,6 +44,67 @@ pub struct DisabledAll {
     pub failed: Vec<u32>,
 }
 
+/// The deadline uses the same elapsed clock as the hook. Zero means until revoked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClipboardChoice {
+    pub allowed: bool,
+    pub until_ms: i64,
+}
+
+/// Remembered clipboard read and write answers for one app.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ClipboardChoices {
+    pub read: Option<ClipboardChoice>,
+    pub write: Option<ClipboardChoice>,
+}
+
+pub(super) fn clipboard_choices(text: &str, now: i64) -> BTreeMap<u32, ClipboardChoices> {
+    let mut result: BTreeMap<u32, ClipboardChoices> = BTreeMap::new();
+    for line in text.lines() {
+        let Some((uid, is_write, choice)) = parse_clipboard_choice_line(line, now) else {
+            continue;
+        };
+        let entry = result.entry(uid).or_default();
+        if is_write {
+            entry.write = Some(choice);
+        } else {
+            entry.read = Some(choice);
+        }
+    }
+    result
+}
+
+fn parse_clipboard_choice_line(line: &str, now: i64) -> Option<(u32, bool, ClipboardChoice)> {
+    let mut fields = line.strip_prefix("clipboard_choice=")?.split(' ');
+    let uid = fields.next()?.parse().ok()?;
+    let second = fields.next()?;
+    let third = fields.next()?;
+    let (is_write, action, until_str) = match (fields.next(), fields.next()) {
+        // Legacy 3-field format from hooks that only intercepted reads.
+        (None, None) => (false, second, third),
+        (Some(until_str), None) => {
+            let is_write = match second {
+                "read" => false,
+                "write" => true,
+                _ => return None,
+            };
+            (is_write, third, until_str)
+        }
+        _ => return None,
+    };
+    let allowed = match action {
+        "allow" => true,
+        "deny" => false,
+        _ => return None,
+    };
+    let until_ms: i64 = until_str.parse().ok()?;
+    (until_ms == 0 || (until_ms > 0 && until_ms > now)).then_some((
+        uid,
+        is_write,
+        ClipboardChoice { allowed, until_ms },
+    ))
+}
+
 /// The answer to `sandbox.list`.
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Listed {
@@ -54,6 +115,10 @@ pub struct Listed {
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ListedApp {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clipboard_choice: Option<ClipboardChoice>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clipboard_write_choice: Option<ClipboardChoice>,
     pub uid: u32,
     pub package: String,
     #[serde(default)]
@@ -152,6 +217,12 @@ pub struct Status {
     #[serde(skip)]
     pub kept_answers: BTreeMap<u32, [bool; 2]>,
     #[serde(skip)]
+    pub contacts_uids: BTreeSet<u32>,
+    #[serde(skip)]
+    pub contacts_unknown: bool,
+    #[serde(skip)]
+    pub clipboard_choices: BTreeMap<u32, ClipboardChoices>,
+    #[serde(skip)]
     pub mount_launch_refused: BTreeSet<u32>,
     #[serde(skip)]
     pub network_uids: BTreeSet<u32>,
@@ -214,7 +285,11 @@ pub struct HookStatus {
 pub struct HookHealth {
     pub android_id_hook: HookState,
     pub app_list_hook: HookState,
+    #[serde(default)]
+    pub visible_apps_hook: HookState,
     pub uri_grants_hook: HookState,
+    #[serde(default)]
+    pub clipboard_hook: HookState,
     pub ad_id_hook: HookState,
     pub permissions_hook: HookState,
     #[serde(default)]
@@ -253,4 +328,46 @@ impl From<HookHealth> for HookStatus {
             health,
         }
     }
+}
+
+#[test]
+fn clipboard_status_ignores_expired_or_invalid_choices() {
+    let text = concat!(
+        "clipboard_choice=10100 read allow 0\n",
+        "clipboard_choice=10100 write deny 900\n",
+        "clipboard_choice=10101 deny 801\n",
+        "clipboard_choice=10102 read allow 800\n",
+        "clipboard_choice=10103 write allow -1\n",
+        "clipboard_choice=10104 read other 0\n",
+        "clipboard_choice=10105 unknown allow 0\n",
+        "clipboard_choice=10106 read allow 0 extra\n",
+    );
+    let choices = clipboard_choices(text, 800);
+    assert_eq!(choices.len(), 2);
+    assert_eq!(
+        choices[&10100].read,
+        Some(ClipboardChoice {
+            allowed: true,
+            until_ms: 0
+        })
+    );
+    assert_eq!(
+        choices[&10100].write,
+        Some(ClipboardChoice {
+            allowed: false,
+            until_ms: 900
+        })
+    );
+    assert_eq!(
+        choices[&10101].read,
+        Some(ClipboardChoice {
+            allowed: false,
+            until_ms: 801
+        })
+    );
+    assert_eq!(choices[&10101].write, None);
+    let later = clipboard_choices(text, 900);
+    assert_eq!(later.len(), 1);
+    assert!(later[&10100].read.is_some());
+    assert!(later[&10100].write.is_none());
 }

@@ -18,7 +18,7 @@ use super::*;
 use crate::{
     sandbox::{
         Effect, identity,
-        tests::{Fixture, Recorder},
+        tests::{Fixture, Recorder, reject_global_commit},
     },
     test_sync::{Rc, RefCell},
 };
@@ -348,7 +348,9 @@ impl Effect for CameraWitness {
         let global = crate::sync::read(&self.global);
         let visible = items_of(&snapshot[&entry.uid], &global).mode(Item::Camera);
         let requested = after.mode(Item::Camera);
-        self.seen.borrow_mut().push((entry.uid, visible, requested));
+        self.seen
+            .borrow_mut()
+            .push((entry.uid, visible, requested.clone()));
         entry.saved_ops = match requested {
             Mode::On => "android:camera=1".into(),
             _ => String::new(),
@@ -452,18 +454,6 @@ fn sandbox_with_foreground_location(f: &mut Fixture) -> Sandbox {
     sandbox
 }
 
-fn reject_global_commit(f: &Fixture) -> rusqlite::Connection {
-    let fault =
-        rusqlite::Connection::open(crate::store::sandbox_path(&f.dir.join("bb.db"))).unwrap();
-    fault
-        .execute_batch(
-            "CREATE TRIGGER fail_global BEFORE INSERT ON sandbox_global
-         BEGIN SELECT RAISE(ABORT, 'injected global commit failure'); END;",
-        )
-        .unwrap();
-    fault
-}
-
 fn assert_foreground_location_unchanged(writer: &SandboxStore, before: &[Entry]) {
     assert_eq!(writer.sandbox_global().unwrap(), "location=foreground");
     assert_eq!(writer.sandbox_entries().unwrap(), before);
@@ -545,4 +535,299 @@ fn a_failed_global_commit_preserves_every_installs_undo_for_restart() {
             .count(),
         2
     );
+}
+
+#[test]
+fn changing_visible_apps_updates_only_followers_and_rolls_back_the_list() {
+    use std::sync::atomic::Ordering::Relaxed;
+    let mut f = Fixture::new("sandbox-visible-apps");
+    let mut sandbox = f.sandbox();
+    let identity = identity::Identity::new(&sandbox.snapshot(), &sandbox.global());
+    let writes = identity.writes();
+    sandbox.add_effect(Box::new(identity.at(&f.dir)));
+    for package in ["com.app", "com.shared.one"] {
+        sandbox
+            .enable(&f.writer, &mut f.packages, package, 0, 1000)
+            .unwrap();
+    }
+    let global = |name| BTreeMap::from([(Item::InstalledApps, Mode::parse(name).unwrap())]);
+    let app = |mode| BTreeMap::from([(Item::InstalledApps, mode)]);
+    let visible = || {
+        std::fs::read_to_string(f.dir.join("list"))
+            .unwrap()
+            .lines()
+            .filter(|line| line.starts_with("visible "))
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    let n = writes.load(Relaxed);
+    sandbox
+        .set_global(&f.writer, &mut f.packages, &global("allow:com.example.a"))
+        .unwrap();
+    assert_eq!(writes.load(Relaxed), n + 1);
+    assert_eq!(
+        visible(),
+        ["visible 10100 com.example.a", "visible 10200 com.example.a"]
+    );
+    sandbox
+        .configure(
+            &f.writer,
+            &mut f.packages,
+            "com.app",
+            0,
+            &app(Mode::parse("allow:com.example.b")),
+        )
+        .unwrap();
+    sandbox
+        .set_global(&f.writer, &mut f.packages, &global("allow:com.example.c"))
+        .unwrap();
+    assert_eq!(
+        visible(),
+        ["visible 10100 com.example.b", "visible 10200 com.example.c"]
+    );
+    assert_eq!(
+        f.writer.sandbox_global().unwrap(),
+        "installed_apps=allow:com.example.c"
+    );
+    assert_eq!(writes.load(Relaxed), n + 3);
+    sandbox
+        .set_global(&f.writer, &mut f.packages, &global("allow:com.example.c"))
+        .unwrap();
+    assert_eq!(writes.load(Relaxed), n + 3);
+    sandbox
+        .configure(&f.writer, &mut f.packages, "com.app", 0, &app(None))
+        .unwrap();
+    let previous = visible();
+    assert_eq!(
+        previous,
+        ["visible 10100 com.example.c", "visible 10200 com.example.c"]
+    );
+    let _fault = reject_global_commit(&f);
+    assert!(
+        sandbox
+            .set_global(&f.writer, &mut f.packages, &global("on"))
+            .is_err()
+    );
+    assert_eq!(writes.load(Relaxed), n + 6);
+    assert_eq!(visible(), previous);
+}
+
+#[test]
+fn contact_defaults_follow_global_changes_until_overridden_even_by_an_equal_list() {
+    let mut f = Fixture::new("contacts-inherit");
+    let mut sandbox = f.sandbox();
+    let first = Mode::parse("selected:1.0123456789abcdef0123456789abcdef").unwrap();
+    let second = Mode::parse("selected:").unwrap();
+    let contacts = |mode| BTreeMap::from([(Item::Contacts, mode)]);
+    let change = |mode| BTreeMap::from([(Item::Contacts, mode)]);
+    sandbox
+        .set_global(&f.writer, &mut f.packages, &contacts(first.clone()))
+        .unwrap();
+    sandbox
+        .enable(&f.writer, &mut f.packages, "com.app", 0, 1000)
+        .unwrap();
+    let app = f.writer.sandbox_entry(10100).unwrap().unwrap();
+    assert_eq!(sandbox.items(&app).mode(Item::Contacts), first);
+    assert_eq!(Settings::parse(&app.settings).get(Item::Contacts), None);
+    sandbox
+        .configure(
+            &f.writer,
+            &mut f.packages,
+            "com.app",
+            0,
+            &change(Some(first.clone())),
+        )
+        .unwrap();
+    sandbox
+        .set_global(&f.writer, &mut f.packages, &contacts(second.clone()))
+        .unwrap();
+
+    let mut sandbox = f.sandbox();
+    let app = f.writer.sandbox_entry(10100).unwrap().unwrap();
+    assert_eq!(sandbox.items(&app).mode(Item::Contacts), first);
+    assert_eq!(Settings::parse(&app.settings).mode(Item::Contacts), first);
+    assert_eq!(sandbox.global_items().items.mode(Item::Contacts), second);
+    let reset = sandbox
+        .configure(&f.writer, &mut f.packages, "com.app", 0, &change(None))
+        .unwrap();
+    assert_eq!(reset.items.mode(Item::Contacts), second);
+    assert_eq!(reset.settings.get(Item::Contacts), None);
+    sandbox
+        .set_global(&f.writer, &mut f.packages, &contacts(Mode::On))
+        .unwrap();
+    assert_eq!(
+        sandbox
+            .items(&f.writer.sandbox_entry(10100).unwrap().unwrap())
+            .mode(Item::Contacts),
+        Mode::On
+    );
+    assert_eq!(f.writer.sandbox_entry(10100).unwrap().unwrap().settings, "");
+}
+
+fn add_disabled_contacts_apps(f: &mut Fixture, mode: &str, count: u32) {
+    let mut saved = f.writer.sandbox_entry(10100).unwrap().unwrap();
+    saved.enabled = false;
+    saved.settings = mode.into();
+    let path = f.dir.join("packages.list");
+    let mut packages = std::fs::read_to_string(&path).unwrap();
+    for uid in 11000..11000 + count {
+        saved.uid = uid;
+        saved.package = format!("com.example.a{uid}");
+        packages.push_str(&format!("{} {uid} 0 /d x\n", saved.package));
+        f.writer.put_sandbox(&saved).unwrap();
+    }
+    std::fs::write(path, packages).unwrap();
+    assert!(f.packages.refresh());
+}
+
+#[test]
+fn shared_and_secondary_user_followers_do_not_consume_contact_slots() {
+    let mut f = Fixture::new("contacts-unsupported");
+    let mut sandbox = f.sandbox();
+    for (name, user) in [("com.app", 0), ("com.shared.one", 0), ("com.app", 10)] {
+        sandbox
+            .enable(&f.writer, &mut f.packages, name, user, 1000)
+            .unwrap();
+    }
+    add_disabled_contacts_apps(&mut f, "", 127);
+    let global = BTreeMap::from([(Item::Contacts, Mode::parse("selected:").unwrap())]);
+    sandbox
+        .set_global(&f.writer, &mut f.packages, &global)
+        .unwrap();
+    let explicit = BTreeMap::from([(Item::Contacts, Mode::parse("selected:"))]);
+    for (name, user) in [("com.shared.one", 0), ("com.app", 10)] {
+        assert!(
+            sandbox
+                .configure(&f.writer, &mut f.packages, name, user, &explicit)
+                .is_err()
+        );
+    }
+}
+
+#[test]
+fn an_oversized_global_contact_selection_leaves_existing_rules_alone() {
+    let mut f = Fixture::new("contacts-inherited-capacity");
+    let mut sandbox = f.sandbox();
+    sandbox
+        .enable(&f.writer, &mut f.packages, "com.app", 0, 1000)
+        .unwrap();
+    add_disabled_contacts_apps(&mut f, "", 128);
+    let global = BTreeMap::from([(Item::Contacts, Mode::parse("selected:").unwrap())]);
+    let error = sandbox
+        .set_global(&f.writer, &mut f.packages, &global)
+        .unwrap_err();
+    assert!(error.to_string().contains("too many apps"));
+    assert_eq!(sandbox.global_items().items.mode(Item::Contacts), Mode::On);
+    assert_eq!(f.writer.sandbox_global().unwrap(), "");
+}
+
+#[test]
+fn selecting_one_app_too_many_preserves_the_existing_settings() {
+    let mut f = Fixture::new("contacts-capacity");
+    let mut sandbox = f.sandbox_with(vec![]);
+    sandbox
+        .enable(&f.writer, &mut f.packages, "com.app", 0, 1000)
+        .unwrap();
+    add_disabled_contacts_apps(&mut f, "contacts=selected:", 128);
+    let changes = BTreeMap::from([(Item::Contacts, Mode::parse("selected:"))]);
+    assert!(
+        sandbox
+            .configure(&f.writer, &mut f.packages, "com.app", 0, &changes)
+            .is_err()
+    );
+    assert_eq!(f.writer.sandbox_entry(10100).unwrap().unwrap().settings, "");
+}
+
+#[test]
+fn global_clipboard_ask_mints_rotates_and_clears_per_app_keys_without_marking_custom() {
+    let mut f = Fixture::new("clipboard-global-ask");
+    let mut sandbox = f.sandbox();
+    let identity = identity::Identity::new(&sandbox.snapshot(), &sandbox.global());
+    sandbox.add_effect(Box::new(identity.at(&f.dir)));
+    for (name, user) in [("com.app", 0), ("com.shared.one", 0), ("com.app", 10)] {
+        sandbox
+            .enable(&f.writer, &mut f.packages, name, user, 1000)
+            .unwrap();
+    }
+    let ask_lines = || {
+        std::fs::read_to_string(f.dir.join("list"))
+            .unwrap()
+            .lines()
+            .filter(|line| line.starts_with("ask "))
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+
+    // Enabling global Ask mints a key only for eligible followers, without setting a custom mode.
+    let global_ask = BTreeMap::from([(Item::Clipboard, Mode::Ask)]);
+    sandbox
+        .set_global(&f.writer, &mut f.packages, &global_ask)
+        .unwrap();
+    let app_entry = f.writer.sandbox_entry(10100).unwrap().unwrap();
+    let own = Settings::parse(&app_entry.settings);
+    assert_eq!(own.get(Item::Clipboard), None);
+    let first_key = own.clipboard_key().unwrap().to_owned();
+    assert_eq!(ask_lines(), [format!("ask 10100 {first_key}")]);
+    assert_eq!(
+        Settings::parse(&f.writer.sandbox_entry(10200).unwrap().unwrap().settings).clipboard_key(),
+        None
+    );
+    assert_eq!(
+        Settings::parse(&f.writer.sandbox_entry(1_010_100).unwrap().unwrap().settings)
+            .clipboard_key(),
+        None
+    );
+
+    // Clearing one inheriting app's choice rotates its key without marking it custom.
+    let reset = BTreeMap::from([(Item::Clipboard, None)]);
+    sandbox
+        .configure(&f.writer, &mut f.packages, "com.app", 0, &reset)
+        .unwrap();
+    let second_key = Settings::parse(&f.writer.sandbox_entry(10100).unwrap().unwrap().settings)
+        .clipboard_key()
+        .unwrap()
+        .to_owned();
+    assert_ne!(second_key, first_key);
+    assert_eq!(
+        Settings::parse(&f.writer.sandbox_entry(10100).unwrap().unwrap().settings)
+            .get(Item::Clipboard),
+        None
+    );
+    assert_eq!(ask_lines(), [format!("ask 10100 {second_key}")]);
+
+    // Re-selecting global Ask rotates the key again.
+    sandbox
+        .set_global(&f.writer, &mut f.packages, &global_ask)
+        .unwrap();
+    let third_key = Settings::parse(&f.writer.sandbox_entry(10100).unwrap().unwrap().settings)
+        .clipboard_key()
+        .unwrap()
+        .to_owned();
+    assert_ne!(third_key, second_key);
+    assert_eq!(ask_lines(), [format!("ask 10100 {third_key}")]);
+
+    // Re-entering Jail while global Ask is active mints a fresh key.
+    sandbox
+        .disable(&f.writer, &mut f.packages, "com.app", 0)
+        .unwrap();
+    sandbox
+        .enable(&f.writer, &mut f.packages, "com.app", 0, 2000)
+        .unwrap();
+    let fourth_key = Settings::parse(&f.writer.sandbox_entry(10100).unwrap().unwrap().settings)
+        .clipboard_key()
+        .unwrap()
+        .to_owned();
+    assert_ne!(fourth_key, third_key);
+    assert_eq!(ask_lines(), [format!("ask 10100 {fourth_key}")]);
+
+    // Switching global back to On clears inherited keys.
+    sandbox
+        .set_global(
+            &f.writer,
+            &mut f.packages,
+            &BTreeMap::from([(Item::Clipboard, Mode::On)]),
+        )
+        .unwrap();
+    assert_eq!(f.writer.sandbox_entry(10100).unwrap().unwrap().settings, "");
+    assert!(ask_lines().is_empty());
 }

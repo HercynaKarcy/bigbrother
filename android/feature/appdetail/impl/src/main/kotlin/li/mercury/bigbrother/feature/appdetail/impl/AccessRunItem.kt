@@ -19,13 +19,17 @@ package li.mercury.bigbrother.feature.appdetail.impl
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,8 +40,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import li.mercury.bigbrother.core.model.ClipboardUse
 import li.mercury.bigbrother.core.ui.ExpandChevron
@@ -47,18 +53,31 @@ import java.time.Instant
 import java.time.ZoneId
 
 /**
- * One run of accesses: from when to when, what they did and how often;
- * tapped, the time of each, which grow in below.
+ * One run of accesses: from when to when, what they did and how often.
+ * Starts collapsed even when highlighted from the timeline so opening a
+ * high-frequency record never floods the sheet with per-second rows; tapping
+ * reveals compact timestamp chips.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun AccessRunItem(run: AccessRun, shapes: ListItemShapes, modifier: Modifier = Modifier) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
+internal fun AccessRunItem(
+    run: AccessRun,
+    shapes: ListItemShapes,
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
+    highlightedTime: Long? = null,
+) {
+    var expanded by rememberSaveable(run.start) { mutableStateOf(false) }
+    val colors = if (highlighted) {
+        ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+    } else {
+        ListItemDefaults.segmentedColors()
+    }
     val supporting: @Composable () -> Unit = {
         Column {
             val summary = runSummary(run)
             if (run.denied) DeniedText(summary, wrap = true) else Text(summary)
-            Reveal(expanded) { RunTimes(run, Modifier.padding(top = 8.dp)) }
+            Reveal(expanded) { RunTimes(run, highlightedTime, Modifier.padding(top = 12.dp)) }
         }
     }
     val headline: @Composable () -> Unit = { Text(periodSpan(run.start, run.end)) }
@@ -68,7 +87,7 @@ internal fun AccessRunItem(run: AccessRun, shapes: ListItemShapes, modifier: Mod
             onClick = { expanded = !expanded },
             modifier = modifier.semantics { stateDescription = state },
             shapes = shapes,
-            colors = ListItemDefaults.segmentedColors(),
+            colors = colors,
             supportingContent = supporting,
             trailingContent = { ExpandChevron(expanded) },
             content = headline,
@@ -77,7 +96,7 @@ internal fun AccessRunItem(run: AccessRun, shapes: ListItemShapes, modifier: Mod
         ListItem(
             modifier = modifier,
             shapes = shapes,
-            colors = ListItemDefaults.segmentedColors(),
+            colors = colors,
             supportingContent = supporting,
             content = headline,
         )
@@ -131,43 +150,113 @@ private val ClipboardUse.label: Int
     }
 
 /**
- * The time of each access of a run, most recent first, up to
- * [RUN_TIMES_SHOWN] and how many more. Seconds tell apart accesses within
- * one minute; a date, those on another day than the run's first. A run of
- * single accesses of one kind is a list of times, as the summary above says
- * what each did; otherwise each time says what it did.
+ * Timestamps of an expanded run, most recent first. When every timestamp shares
+ * the same single action and outcome, compact chips omit the repeated verb and
+ * show only the time (plus `×N` when greater than 1). Starts with
+ * [INITIAL_RUN_TIMES_SHOWN] entries and expands to [RUN_TIMES_SHOWN] on tap.
  */
 @Composable
-private fun RunTimes(run: AccessRun, modifier: Modifier = Modifier) {
+private fun RunTimes(run: AccessRun, highlightedTime: Long?, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val times = run.times.take(RUN_TIMES_SHOWN)
-    val labels = remember(run, context) {
+    val targetIndex = remember(run, highlightedTime) {
+        highlightedTime?.let { ts -> run.times.indexOfFirst { it.time == ts } } ?: -1
+    }
+    var showAll by rememberSaveable(run.start) { mutableStateOf(false) }
+    val cappedMax = maxOf(RUN_TIMES_SHOWN, if (targetIndex >= 0) targetIndex + 1 else 0)
+    val initialLimit = maxOf(INITIAL_RUN_TIMES_SHOWN, if (targetIndex in 0 until cappedMax) targetIndex + 1 else 0)
+    val visibleLimit = if (showAll) cappedMax else minOf(initialLimit, run.times.size)
+    val times = run.times.take(visibleLimit)
+    val labels = remember(run, visibleLimit, context) {
         val zone = ZoneId.systemDefault()
         fun day(time: Long) = Instant.ofEpochSecond(time).atZone(zone).toLocalDate()
         val seconds = run.times.map { Math.floorDiv(it.time, SECONDS_PER_MINUTE) }.distinct().size < run.times.size
         times.map { timeOfDay(context, it.time, includeDate = day(it.time) != day(run.start), includeSeconds = seconds) }
     }
-    val single = run.counts.size == 1 && run.times.all { time -> time.counts.all { it.allowed == 1 && it.denied == 0 } }
-    val more = run.times.size - times.size
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (single) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                labels.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+    val uniformOutcome = remember(run) { hasUniformKindAndOutcome(run) }
+    val hiddenInCap = minOf(run.times.size, cappedMax) - times.size
+    val beyondCap = (run.times.size - cappedMax).coerceAtLeast(0)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (uniformOutcome) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                times.forEachIndexed { index, time ->
+                    val count = time.counts.sumOf { it.allowed + it.denied }
+                    val chipText = if (count > 1) "${labels[index]} ×$count" else labels[index]
+                    RunTimeChip(chipText, highlighted = time.time == highlightedTime)
+                }
             }
         } else {
             val separator = stringResource(R.string.time_separator)
-            times.forEachIndexed { index, time ->
-                val counts = time.counts.map { countText(it) }.joinToString(stringResource(R.string.access_separator))
-                Text(labels[index] + separator + counts, style = MaterialTheme.typography.bodyMedium)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                times.forEachIndexed { index, time ->
+                    val counts = time.counts.map { countText(it) }.joinToString(stringResource(R.string.access_separator))
+                    RunTimeChip(labels[index] + separator + counts, highlighted = time.time == highlightedTime)
+                }
             }
         }
-        if (more > 0) {
-            Text(pluralStringResource(R.plurals.run_times_more, more, more), style = MaterialTheme.typography.bodyMedium)
+        if (hiddenInCap > 0) {
+            TextButton(
+                onClick = { showAll = true },
+                contentPadding = PaddingValues(0.dp),
+            ) {
+                Text(pluralStringResource(R.plurals.run_times_more, hiddenInCap + beyondCap, hiddenInCap + beyondCap))
+            }
+        } else if (beyondCap > 0) {
+            Text(
+                text = pluralStringResource(R.plurals.run_times_more, beyondCap, beyondCap),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
 
-/** Times listed in an open run; a run of thousands would take long to lay out and to read. */
+private fun hasUniformKindAndOutcome(run: AccessRun): Boolean {
+    if (run.counts.size != 1) return false
+    val first = run.counts.single()
+    val allAllowed = first.denied == 0
+    val allDenied = first.allowed == 0
+    if (!allAllowed && !allDenied) return false
+    return run.times.all { time ->
+        time.counts.size == 1 &&
+            ((allAllowed && time.counts[0].denied == 0) || (allDenied && time.counts[0].allowed == 0))
+    }
+}
+
+@Composable
+private fun RunTimeChip(text: String, highlighted: Boolean) {
+    val container = if (highlighted) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val content = if (highlighted) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    Surface(
+        color = container,
+        contentColor = content,
+        shape = RoundedCornerShape(8.dp),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+            fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Normal,
+            modifier = Modifier
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .then(if (highlighted) Modifier.semantics { selected = true } else Modifier),
+        )
+    }
+}
+
+/** Initial timestamps shown when a run is expanded; avoids overwhelming long runs. */
+private const val INITIAL_RUN_TIMES_SHOWN = 12
+
+/** Maximum timestamps expanded in one run. */
 private const val RUN_TIMES_SHOWN = 60
 
 private const val SECONDS_PER_MINUTE = 60L

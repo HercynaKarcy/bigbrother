@@ -60,9 +60,11 @@ import li.mercury.bigbrother.core.designsystem.component.BigBrotherLoadingIndica
 import li.mercury.bigbrother.core.designsystem.component.SegmentedSwitchRow
 import li.mercury.bigbrother.core.designsystem.component.ShapedIcon
 import li.mercury.bigbrother.core.designsystem.icon.CageIcons
+import li.mercury.bigbrother.core.model.HookScope
 import li.mercury.bigbrother.core.model.SandboxHookState
 import li.mercury.bigbrother.core.model.SandboxItem
 import li.mercury.bigbrother.core.model.SandboxMode
+import li.mercury.bigbrother.core.model.SandboxPart
 import li.mercury.bigbrother.core.model.SandboxStatus
 import li.mercury.bigbrother.core.ui.ContentKind
 import li.mercury.bigbrother.core.ui.FadeThrough
@@ -87,22 +89,34 @@ fun JailSettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val hooks = hookControls(viewModel::refresh)
     LifecycleResumeEffect(Unit) {
         viewModel.refresh()
         onPauseOrDispose {}
     }
     JailSettingsScreen(
-        state = state,
+        state = state.copy(systemScope = hooks.status.scopes.system),
         showBack = !LocalShowsDetailBesideList.current,
         onBack = onBack,
-        onRefresh = viewModel::refresh,
+        onRefresh = hooks.onRefresh,
         onSetOn = viewModel::setOn,
         onChoose = viewModel::choose,
+        visibleApps = visibleAppsControls(
+            mode = state.global?.get(SandboxItem.INSTALLED_APPS) ?: SandboxMode.ON,
+            onSave = { mode, result -> viewModel.saveSelection(SandboxItem.INSTALLED_APPS, mode, result) },
+        ),
+        contacts = contactControls(
+            hooks = hooks,
+            mode = state.global?.get(SandboxItem.CONTACTS) ?: SandboxMode.ON,
+            onSave = { mode, result -> viewModel.saveSelection(SandboxItem.CONTACTS, mode, result) },
+        ),
         onSetAutoIsolate = viewModel::setAutoIsolate,
         onSelectPreset = viewModel::applyPreset,
         onReleaseAll = viewModel::releaseAll,
         onErrorDismiss = viewModel::dismissError,
         onOpenReleasedStorage = onOpenReleasedStorage,
+        onClearClipboardChoice = viewModel::clearClipboardChoice,
+        onClearAllClipboardChoices = viewModel::clearAllClipboardChoices,
         modifier = modifier,
     )
 }
@@ -120,18 +134,16 @@ internal fun JailSettingsScreen(
     onReleaseAll: () -> Unit,
     onErrorDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    visibleApps: VisibleAppsControls = VisibleAppsControls(),
+    contacts: ContactControls = ContactControls(),
     onSelectPreset: (GlobalPreset) -> Unit = {},
     onOpenReleasedStorage: () -> Unit = {},
+    onClearClipboardChoice: (RememberedClipboardApp) -> Unit = {},
+    onClearAllClipboardChoices: () -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
     ErrorEffect(state.error, snackbar, onErrorDismiss)
-    val left = state.notReleased
-    val notReleased = pluralStringResource(R.plurals.jail_release_all_left, left, left)
-    LaunchedEffect(left) {
-        if (left == 0) return@LaunchedEffect
-        snackbar.showSnackbar(notReleased)
-        onErrorDismiss()
-    }
+    ReleaseResult(state.notReleased, snackbar, onErrorDismiss)
     var confirming by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val background = MaterialTheme.colorScheme.surfaceContainer
@@ -150,31 +162,24 @@ internal fun JailSettingsScreen(
             )
         },
     ) { padding ->
-        FadeThrough(state, kind = { ContentKind.of(it.failure, it.global) }) { shown ->
-            val global = shown.global
-            when {
-                shown.failure != null -> LoadFailureMessage(shown.failure, onRetry = onRefresh, modifier = Modifier.padding(padding))
-
-                global == null -> BigBrotherLoadingIndicator(Modifier.fillMaxSize().padding(padding))
-
-                else -> {
-                    var expanded by rememberSaveable { mutableStateOf<SandboxItem?>(null) }
-                    JailSettingsList(
-                        state = shown,
-                        global = global,
-                        padding = padding,
-                        expanded = expanded,
-                        onExpand = { expanded = it },
-                        onSetOn = onSetOn,
-                        onChoose = onChoose,
-                        onSetAutoIsolate = onSetAutoIsolate,
-                        onSelectPreset = onSelectPreset,
-                        onOpenReleasedStorage = onOpenReleasedStorage,
-                        onConfirmRelease = { confirming = true },
-                    )
-                }
-            }
-        }
+        JailSettingsBody(
+            state = state,
+            padding = padding,
+            onRefresh = onRefresh,
+            onSetOn = onSetOn,
+            onChoose = onChoose,
+            clipboard = ClipboardControls(
+                remembered = state.rememberedClipboard,
+                onClearApp = onClearClipboardChoice,
+                onClearAll = onClearAllClipboardChoices,
+            ),
+            visibleApps = visibleApps,
+            contacts = contacts,
+            onSetAutoIsolate = onSetAutoIsolate,
+            onSelectPreset = onSelectPreset,
+            onOpenReleasedStorage = onOpenReleasedStorage,
+            onConfirmRelease = { confirming = true },
+        )
     }
     if (confirming) {
         ReleaseAllDialog(
@@ -189,6 +194,62 @@ internal fun JailSettingsScreen(
 }
 
 @Composable
+private fun JailSettingsBody(
+    state: JailSettingsUiState,
+    padding: PaddingValues,
+    onRefresh: () -> Unit,
+    onSetOn: (SandboxItem, Boolean) -> Unit,
+    onChoose: (SandboxItem, SandboxMode) -> Unit,
+    clipboard: ClipboardControls,
+    visibleApps: VisibleAppsControls,
+    contacts: ContactControls,
+    onSetAutoIsolate: (Boolean) -> Unit,
+    onSelectPreset: (GlobalPreset) -> Unit,
+    onOpenReleasedStorage: () -> Unit,
+    onConfirmRelease: () -> Unit,
+) {
+    FadeThrough(state, kind = { ContentKind.of(it.failure, it.global) }) { shown ->
+        val global = shown.global
+        when {
+            shown.failure != null -> LoadFailureMessage(shown.failure, onRetry = onRefresh, modifier = Modifier.padding(padding))
+
+            global == null -> BigBrotherLoadingIndicator(Modifier.fillMaxSize().padding(padding))
+
+            else -> {
+                var expanded by rememberSaveable { mutableStateOf<SandboxItem?>(null) }
+                ObserveContacts(contacts, expanded)
+                JailSettingsList(
+                    state = shown,
+                    global = global,
+                    padding = padding,
+                    expanded = expanded,
+                    onExpand = { expanded = it },
+                    onSetOn = onSetOn,
+                    onChoose = onChoose,
+                    clipboard = clipboard.copy(remembered = shown.rememberedClipboard),
+                    visibleApps = visibleApps,
+                    contacts = contacts,
+                    onSetAutoIsolate = onSetAutoIsolate,
+                    onSelectPreset = onSelectPreset,
+                    onOpenReleasedStorage = onOpenReleasedStorage,
+                    onConfirmRelease = onConfirmRelease,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReleaseResult(left: Int, snackbar: SnackbarHostState, onDismiss: () -> Unit) {
+    val message = pluralStringResource(R.plurals.jail_release_all_left, left, left)
+    LaunchedEffect(left) {
+        if (left == 0) return@LaunchedEffect
+        snackbar.showSnackbar(message)
+        onDismiss()
+    }
+}
+
+@Composable
 private fun JailSettingsList(
     state: JailSettingsUiState,
     global: Map<SandboxItem, SandboxMode>,
@@ -197,6 +258,9 @@ private fun JailSettingsList(
     onExpand: (SandboxItem?) -> Unit,
     onSetOn: (SandboxItem, Boolean) -> Unit,
     onChoose: (SandboxItem, SandboxMode) -> Unit,
+    clipboard: ClipboardControls,
+    visibleApps: VisibleAppsControls,
+    contacts: ContactControls,
     onSetAutoIsolate: (Boolean) -> Unit,
     onSelectPreset: (GlobalPreset) -> Unit,
     onOpenReleasedStorage: () -> Unit,
@@ -215,7 +279,7 @@ private fun JailSettingsList(
         ),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
     ) {
-        globalItemsSection(state, global, expanded, onExpand, onSetOn, onChoose, onSetAutoIsolate, onSelectPreset)
+        globalItemsSection(state, global, expanded, onExpand, onSetOn, onChoose, clipboard, visibleApps, contacts, onSetAutoIsolate, onSelectPreset)
         val holdNeeded = SandboxItem.entries.any { it != SandboxItem.NETWORK_RECORD && (global[it] ?: it.default).isOn }
         statusSection(state, holdNeeded, onOpenReleasedStorage, onConfirmRelease)
     }
@@ -228,13 +292,15 @@ private fun LazyListScope.globalItemsSection(
     onExpand: (SandboxItem?) -> Unit,
     onSetOn: (SandboxItem, Boolean) -> Unit,
     onChoose: (SandboxItem, SandboxMode) -> Unit,
+    clipboard: ClipboardControls,
+    visibleApps: VisibleAppsControls,
+    contacts: ContactControls,
     onSetAutoIsolate: (Boolean) -> Unit,
     onSelectPreset: (GlobalPreset) -> Unit,
 ) {
     item(key = "auto_isolate", contentType = "switch") {
         SegmentedSwitchRow(
             title = stringResource(R.string.jail_auto_isolate),
-            summary = stringResource(R.string.jail_auto_isolate_summary),
             checked = state.autoIsolate,
             onCheckedChange = onSetAutoIsolate,
             leadingContent = { ShapedIcon(Icons.Outlined.InstallMobile) },
@@ -250,26 +316,38 @@ private fun LazyListScope.globalItemsSection(
                 PendingPreset.Custom -> null
             },
             applying = state.applyingPreset,
-            onSelect = onSelectPreset,
-            modifier = Modifier.animatedRow(this, MaterialTheme.motionScheme).padding(bottom = 16.dp),
+            onSelect = confirmPresetChange(global, onSelectPreset),
+            modifier = Modifier.animatedRow(this, MaterialTheme.motionScheme).padding(bottom = 4.dp),
         )
     }
-    item(key = "summary", contentType = "note") { Note(stringResource(R.string.jail_items_summary), Modifier.animatedRow(this, MaterialTheme.motionScheme)) }
     for (group in SandboxItemGroup.entries) {
         item(key = group.name, contentType = "section") { SectionHeader(stringResource(group.title), Modifier.animatedRow(this, MaterialTheme.motionScheme)) }
         group.items.forEachIndexed { index, item ->
             item(key = item.id, contentType = "jail-item") {
                 val mode = global[item] ?: SandboxMode.ON
+                val canAsk = state.status?.let { status ->
+                    (status.hookHealth[SandboxPart.CLIPBOARD_HOOK] == SandboxHookState.WORKING)
+                        .takeIf { item == SandboxItem.CLIPBOARD }
+                }
                 ItemRow(
                     item = item,
                     mode = mode,
+                    canAsk = canAsk,
+                    clipboard = if (item == SandboxItem.CLIPBOARD) clipboard else ClipboardControls(),
+                    visibleApps = visibleApps,
+                    contacts = contacts,
                     resetTo = null,
-                    unmet = state.status?.unmet(item).orEmpty(),
+                    unmet = state.status?.unmet(item, mode).orEmpty() + contacts.globalUnmet(mode),
+                    systemScope = state.systemScope,
                     hookHealth = state.status?.hookHealth.orEmpty(),
                     expanded = expanded == item,
                     onExpandedChange = { open -> onExpand(item.takeIf { open }) },
                     onCheckedChange = { on -> onSetOn(item, on) },
-                    onChoose = { chosen -> if (chosen != null) onChoose(item, chosen) },
+                    onChoose = { chosen ->
+                        if (chosen != null && (item != SandboxItem.CLIPBOARD || chosen != mode)) {
+                            onChoose(item, chosen)
+                        }
+                    },
                     index = index,
                     count = group.items.size,
                     modifier = Modifier.animatedRow(this, MaterialTheme.motionScheme),
@@ -294,7 +372,7 @@ private fun LazyListScope.statusSection(
     val showReleasedStorage = state.releasedStorageApps > 0 || state.storageLocked || state.releasedStorageFailure != null
     val count = if (showReleasedStorage) 3 else 2
     item(key = "status_header", contentType = "section") { SectionHeader(stringResource(R.string.jail_section_status), Modifier.animatedRow(this, MaterialTheme.motionScheme)) }
-    item(key = "status", contentType = "status") { StatusRow(state.status, state.autoIsolate && holdNeeded, count, Modifier.animatedRow(this, MaterialTheme.motionScheme)) }
+    item(key = "status", contentType = "status") { StatusRow(state.status, state.systemScope, state.autoIsolate && holdNeeded, count, Modifier.animatedRow(this, MaterialTheme.motionScheme)) }
     if (showReleasedStorage) {
         item(key = "released_storage", contentType = "released-storage") {
             val separator = stringResource(R.string.jail_summary_separator)
@@ -355,7 +433,7 @@ private fun ReleaseAllDialog(isolated: Int, onDismiss: () -> Unit, onConfirm: ()
 /** Which parts of the sandbox work on this device; until known, neither good nor bad. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun StatusRow(status: SandboxStatus?, holdExpected: Boolean, count: Int, modifier: Modifier = Modifier) {
+private fun StatusRow(status: SandboxStatus?, systemScope: HookScope, holdExpected: Boolean, count: Int, modifier: Modifier = Modifier) {
     val problems = buildList {
         if (status != null && !status.gate) add(stringResource(R.string.jail_status_gate_missing))
         if (status != null) {
@@ -363,7 +441,7 @@ private fun StatusRow(status: SandboxStatus?, holdExpected: Boolean, count: Int,
             if (unmet.isNotEmpty()) {
                 val text = when (hookFailure(unmet, status.hookHealth)) {
                     SandboxHookState.NOT_LOADED -> {
-                        if (anyHookLoaded(status.hookHealth)) R.string.jail_not_in_effect_until_restart else R.string.jail_status_hook_missing
+                        if (needsSystemRestart(systemScope, status.hookHealth)) R.string.jail_not_in_effect_until_restart else R.string.jail_status_hook_missing
                     }
 
                     SandboxHookState.INCOMPATIBLE -> R.string.jail_hook_incompatible

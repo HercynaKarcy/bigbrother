@@ -32,18 +32,25 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,8 +64,12 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,12 +80,18 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import li.mercury.bigbrother.core.designsystem.component.BigBrotherLoadingIndicator
 import li.mercury.bigbrother.core.designsystem.component.segmentShape
@@ -90,19 +107,54 @@ import li.mercury.bigbrother.core.ui.ltrContent
 import li.mercury.bigbrother.core.ui.rememberPredictiveDismissProgress
 import li.mercury.bigbrother.core.ui.R as UiR
 
+/** Opens the list of apps to add, and puts those chosen in the sandbox. */
+@Composable
+internal fun AddAppsDialog(
+    onDismiss: () -> Unit,
+    onIsolate: (List<InstalledApp>) -> Unit,
+    viewModel: AddAppsViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // The field keeps its own text, and the list follows it. Given back the
+    // text with the list, worked out on another thread, it would lose what
+    // is typed in the meantime, and break input methods' composing text.
+    val query = rememberTextFieldState()
+    LaunchedEffect(query) {
+        snapshotFlow { query.text.toString() }.collect(viewModel::setQuery)
+    }
+    AppPickerDialog(
+        state = state,
+        query = query,
+        onToggle = viewModel::toggle,
+        onRetry = viewModel::retry,
+        onDismiss = {
+            viewModel.clear()
+            onDismiss()
+        },
+        onConfirm = {
+            val chosen = viewModel.chosen()
+            if (chosen.isNotEmpty()) {
+                viewModel.clear()
+                onIsolate(chosen)
+            }
+        },
+    )
+}
+
 /**
- * The installed apps, to choose those to put in the sandbox. Full-screen on
+ * Choose apps to isolate or keep visible. Full-screen on
  * a phone, a dialog on wider windows. The search field edits [query]
  * directly; [state] lists the apps that match it once they are worked out.
  */
 @Composable
-internal fun AddAppsDialog(
-    state: AddAppsUiState,
+internal fun AppPickerDialog(
+    state: AppPickerState,
     query: TextFieldState,
     onToggle: (String) -> Unit,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
     onRetry: () -> Unit,
+    onSelectedOnly: (Boolean) -> Unit = {},
 ) {
     // Material keeps full-screen dialogs to compact windows.
     val compact = !currentWindowAdaptiveInfoV2().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
@@ -116,7 +168,7 @@ internal fun AddAppsDialog(
         ),
     ) {
         val progress by rememberPredictiveDismissProgress(onDismiss)
-        AddAppsSheet(
+        AppPickerSheet(
             state,
             query,
             compact,
@@ -124,6 +176,7 @@ internal fun AddAppsDialog(
             onDismiss,
             onConfirm,
             onRetry,
+            onSelectedOnly = onSelectedOnly,
             modifier = Modifier.graphicsLayer {
                 val fraction = PredictiveBackEasing.transform(progress)
                 scaleX = 1f - 0.1f * fraction
@@ -138,8 +191,8 @@ private val PredictiveBackEasing = CubicBezierEasing(0.1f, 0.1f, 0f, 1f)
 /** What the dialog shows: the whole window when [compact], a card otherwise. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun AddAppsSheet(
-    state: AddAppsUiState,
+internal fun AppPickerSheet(
+    state: AppPickerState,
     query: TextFieldState,
     compact: Boolean,
     onToggle: (String) -> Unit,
@@ -147,6 +200,7 @@ internal fun AddAppsSheet(
     onConfirm: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    onSelectedOnly: (Boolean) -> Unit = {},
 ) {
     if (compact) SystemBarsOver(MaterialTheme.colorScheme.surfaceContainer)
     Surface(
@@ -162,7 +216,7 @@ internal fun AddAppsSheet(
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(if (compact) Modifier.systemBarsPadding().imePadding() else Modifier) {
-            AddAppsContent(state, query, onToggle, onDismiss, onConfirm, onRetry)
+            AppPickerContent(state, query, onToggle, onDismiss, onConfirm, onRetry, onSelectedOnly)
         }
     }
 }
@@ -173,7 +227,7 @@ internal fun AddAppsSheet(
  * light icons, unreadable there.
  */
 @Composable
-private fun SystemBarsOver(background: Color) {
+internal fun SystemBarsOver(background: Color) {
     val window = (LocalView.current.parent as? DialogWindowProvider)?.window
     val light = background.luminance() > 0.5f
     SideEffect {
@@ -184,42 +238,64 @@ private fun SystemBarsOver(background: Color) {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ColumnScope.AddAppsContent(
-    state: AddAppsUiState,
+private fun ColumnScope.AppPickerContent(
+    state: AppPickerState,
     query: TextFieldState,
     onToggle: (String) -> Unit,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
     onRetry: () -> Unit,
+    onSelectedOnly: (Boolean) -> Unit,
 ) {
-    AddAppsHeader(state.selected.size, onDismiss, onConfirm)
-    AddAppsSearch(query)
-    AddAppsBody(state, onToggle, onRetry)
-    HorizontalDivider()
-    AddAppsFooter()
+    AppPickerHeader(state, onDismiss, onConfirm)
+    val editor = state.visibility
+    PickerSearch(query, stringResource(R.string.jail_add_search))
+    if (editor != null) PickerFilters(editor.selectedOnly, state.selected.size, onSelectedOnly)
+    AppPickerBody(state, onToggle, onRetry)
+    if (editor == null || state.invalidSelection || editor.error != null) {
+        HorizontalDivider()
+        AppPickerFooter(state)
+    }
 }
 
 @Composable
-private fun AddAppsHeader(count: Int, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+private fun AppPickerHeader(state: AppPickerState, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onDismiss) {
+        IconButton(onClick = onDismiss, enabled = state.visibility?.saving != true) {
             Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.jail_close))
         }
-        Text(
-            stringResource(R.string.jail_add_apps),
-            style = MaterialTheme.typography.titleLarge,
+        Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 4.dp),
-        )
-        Button(onClick = onConfirm, enabled = count > 0) {
+                .padding(start = 4.dp, end = 8.dp),
+        ) {
             Text(
-                if (count == 0) {
+                stringResource(if (state.forVisibility) R.string.jail_visible_picker else R.string.jail_add_apps),
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            state.visibility?.caller?.let { caller ->
+                Text(
+                    caller,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        val count = state.selected.size
+        Button(onClick = onConfirm, enabled = state.canConfirm) {
+            Text(
+                if (state.forVisibility) {
+                    stringResource(R.string.jail_visible_save)
+                } else if (count == 0) {
                     stringResource(R.string.jail_add_confirm_none)
                 } else {
                     pluralStringResource(R.plurals.jail_add_confirm, count, count)
@@ -230,14 +306,36 @@ private fun AddAppsHeader(count: Int, onDismiss: () -> Unit, onConfirm: () -> Un
 }
 
 @Composable
-private fun AddAppsSearch(query: TextFieldState) {
+internal fun PickerFilters(selectedOnly: Boolean, count: Int, onSelectedOnly: (Boolean) -> Unit) {
+    Row(Modifier.padding(horizontal = 16.dp)) {
+        FilterChip(
+            selected = selectedOnly,
+            onClick = { onSelectedOnly(!selectedOnly) },
+            label = {
+                Text(
+                    stringResource(R.string.jail_visible_selected, count),
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            },
+            leadingIcon = if (selectedOnly) {
+                { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+            } else {
+                null
+            },
+        )
+    }
+}
+
+@Composable
+internal fun PickerSearch(query: TextFieldState, search: String) {
     TextField(
         state = query,
         textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        placeholder = { Text(stringResource(R.string.jail_add_search)) },
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .semantics { contentDescription = search },
+        placeholder = { Text(search, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
         lineLimits = TextFieldLineLimits.SingleLine,
         shape = CircleShape,
@@ -250,7 +348,7 @@ private fun AddAppsSearch(query: TextFieldState) {
 }
 
 @Composable
-private fun ColumnScope.AddAppsBody(state: AddAppsUiState, onToggle: (String) -> Unit, onRetry: () -> Unit) {
+private fun ColumnScope.AppPickerBody(state: AppPickerState, onToggle: (String) -> Unit, onRetry: () -> Unit) {
     FadeThrough(state, kind = { it.kind() }, modifier = Modifier.weight(1f)) { shown ->
         val apps = shown.apps
         when {
@@ -263,8 +361,8 @@ private fun ColumnScope.AddAppsBody(state: AddAppsUiState, onToggle: (String) ->
 
             apps == null -> BigBrotherLoadingIndicator(Modifier.fillMaxSize())
 
-            apps.isEmpty() -> Text(
-                stringResource(R.string.jail_add_empty),
+            apps.isEmpty() && shown.unavailable.isEmpty() -> Text(
+                stringResource(if (shown.forVisibility) R.string.jail_visible_empty else R.string.jail_add_empty),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
@@ -272,60 +370,89 @@ private fun ColumnScope.AddAppsBody(state: AddAppsUiState, onToggle: (String) ->
                     .padding(32.dp),
             )
 
-            else -> AddAppsList(apps, shown.selected, onToggle, Modifier.fillMaxSize())
+            else -> AppPickerList(apps, shown.selected, shown.unavailable, shown.forVisibility, onToggle, Modifier.fillMaxSize())
         }
     }
 }
 
-private fun AddAppsUiState.kind(): ContentKind = when {
-    apps?.isEmpty() == true && failure == null -> ContentKind.Empty
+private fun AppPickerState.kind(): ContentKind = when {
+    apps?.isEmpty() == true && unavailable.isEmpty() && failure == null -> ContentKind.Empty
     else -> ContentKind.of(failure, apps)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun AddAppsList(apps: List<InstalledApp>, selected: Set<String>, onToggle: (String) -> Unit, modifier: Modifier = Modifier) {
-    LazyColumn(
-        modifier = modifier,
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-    ) {
-        itemsIndexed(apps, key = { _, app -> app.packageName }) { index, app ->
-            val checked = app.packageName in selected
-            ListItem(
-                modifier = Modifier.animatedRow(this, MaterialTheme.motionScheme)
-                    .clip(segmentShape(index, apps.size))
-                    .toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle(app.packageName) }),
-                shapes = ListItemDefaults.segmentedShapes(index, apps.size),
-                colors = ListItemDefaults.segmentedColors(),
-                leadingContent = { AppIcon(app.info, app.info.label, 40.dp) },
-                supportingContent = { Text(app.packageName, style = LocalTextStyle.current.ltrContent()) },
-                trailingContent = { Checkbox(checked = checked, onCheckedChange = null) },
-                verticalAlignment = Alignment.CenterVertically,
-            ) { Text(app.info.label, style = LocalTextStyle.current.appLabelStyle(app.info.label, app.packageName)) }
+private fun AppPickerList(
+    apps: List<InstalledApp>,
+    selected: Set<String>,
+    unavailable: List<String>,
+    forVisibility: Boolean,
+    onToggle: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val listState = rememberLazyListState()
+    val scrolled by remember { derivedStateOf { listState.canScrollBackward } }
+    Column(modifier) {
+        if (scrolled) HorizontalDivider()
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(start = 16.dp, top = if (forVisibility) 8.dp else 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+        ) {
+            items(unavailable, key = { it }) { name ->
+                val checked = name in selected
+                ListItem(
+                    modifier = Modifier.toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle(name) }),
+                    supportingContent = { Text(stringResource(R.string.jail_visible_unavailable)) },
+                    trailingContent = { Checkbox(checked = checked, onCheckedChange = null) },
+                ) { Text(name, style = LocalTextStyle.current.ltrContent(), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
+            itemsIndexed(apps, key = { _, app -> app.packageName }) { index, app ->
+                val checked = app.packageName in selected
+                ListItem(
+                    modifier = Modifier.animatedRow(this, MaterialTheme.motionScheme)
+                        .clip(segmentShape(index, apps.size))
+                        .toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle(app.packageName) }),
+                    shapes = ListItemDefaults.segmentedShapes(index, apps.size),
+                    colors = ListItemDefaults.segmentedColors(),
+                    leadingContent = { AppIcon(app.info, app.info.label, 40.dp) },
+                    supportingContent = { Text(app.packageName, style = LocalTextStyle.current.ltrContent(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    trailingContent = { Checkbox(checked = checked, onCheckedChange = null) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) { Text(app.info.label, style = LocalTextStyle.current.appLabelStyle(app.info.label, app.packageName), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
         }
     }
 }
 
 @Composable
-private fun AddAppsFooter() {
+private fun AppPickerFooter(state: AppPickerState) {
+    val error = state.visibility?.error
+    val isError = error != null || state.invalidSelection
+    val tone = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            Icons.Outlined.RestartAlt,
+            if (state.forVisibility) Icons.Outlined.Info else Icons.Outlined.RestartAlt,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = tone,
             modifier = Modifier.size(18.dp),
         )
         Text(
-            stringResource(R.string.jail_add_restart),
+            if (error != null) {
+                failureReason(error)
+            } else {
+                stringResource(if (state.forVisibility) R.string.jail_visible_invalid else R.string.jail_add_restart)
+            },
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            color = tone,
         )
     }
 }

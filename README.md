@@ -32,19 +32,20 @@ when the module is disabled or removed.
 
 The apps and records in the screenshots are sample data.
 
-## Root alone vs. Root with LSPosed
+## Root alone vs. Root with LSPosed or Vector
 
 Recording and most Jail controls work with root alone. Adding
-[LSPosed](https://github.com/LSPosed/LSPosed) extends recording to Android's
+[LSPosed](https://github.com/LSPosed/LSPosed) or
+[Vector](https://github.com/JingMatrix/Vector) extends recording to Android's
 content providers and adds Jail controls that run inside System Framework.
 
-| | Root alone | Root + LSPosed |
+| | Root alone | Root + LSPosed / Vector |
 | --- | --- | --- |
 | Best for | Trying Big Brother quickly, kernel-level auditing, isolated storage, permission/app-ops isolation, and network control | Full coverage of content providers plus identity and app-list hiding in Jail |
 | Shared storage files | Direct file opens, directory listings, existence checks, inotify watches, and denied opens | Adds files opened through MediaStore, the Storage Access Framework, and the download provider |
 | Device probes, services, sensors, and permissions | `/proc`, `/sys`, `/dev` reads, system service binder calls, sensor sessions and rates, screen captures, virtual displays and accessibility activity, AppOps permission use, command probes, local connections, netlink, and process memory probes | Same |
 | Personal data queries | Recorded as permission use via AppOps | Also records which collection was queried (contacts, call log, messages, calendar), never individual items |
-| Jail: storage, data, and network | Isolated storage (and Android 14+ selected photos), masked `/proc/cpuinfo`, empty contacts/messages/calendar/clipboard/accounts, foreground or coarse location/camera/microphone, notification and accessibility isolation, full network block, connection recording, and per-destination blocks | Same, plus restricts persisted system file-picker grants to the current use |
+| Jail: storage, data, and network | Isolated storage (and Android 14+ selected photos), masked `/proc/cpuinfo`, empty contacts/messages/calendar/clipboard/accounts, foreground or coarse location/camera/microphone, notification and accessibility isolation, full network block, connection recording, and per-destination blocks | Adds read-only access to selected contact details and limits system file-picker grants to the current use |
 | Jail: identity and app visibility | Phone-state app ops only | Adds per-app virtual `ANDROID_ID`, zeroed advertising IDs and vendor OAIDs, and hides non-system installed apps |
 
 ## Requirements
@@ -56,7 +57,8 @@ content providers and adds Jail controls that run inside System Framework.
   [Magisk](https://github.com/topjohnwu/Magisk), or
   [APatch](https://apatch.dev). With other root solutions, recording starts
   when you open Big Brother after a reboot instead of at boot
-- Optional: [LSPosed](https://github.com/LSPosed/LSPosed) (Xposed API 101 or
+- Optional: [LSPosed](https://github.com/LSPosed/LSPosed) or
+  [Vector](https://github.com/JingMatrix/Vector) (Xposed API 101 or
   newer) for content provider recording and System Framework Jail controls
 
 On `x86_64`, including the Android emulator, only 64-bit apps are recorded.
@@ -70,8 +72,10 @@ Development and device testing target Android 16 with kernel 6.6 and KernelSU.
    starts right away without a reboot, and **Settings** shows **Recording** once
    it is running.
 
-If you use LSPosed, enable Big Brother in LSPosed, keep the suggested scopes,
-and reboot:
+If you use LSPosed or Vector, enable Big Brother in the manager, select
+the suggested components and restart the device. In Big Brother, open
+**Settings → LSPosed or Vector module** to check the selection or restore
+a dismissed Overview reminder.
 
 - The media, external storage, download, contacts, telephony, and calendar
   providers record content provider access.
@@ -167,9 +171,9 @@ Records are stored locally in SQLite and kept for 30 days.
 
 - **Shared storage files**: Every file opened on shared storage, with
   timestamps and counts. Directory listings, existence checks, inotify watches,
-  and denied opens are recorded separately from reads. With LSPosed, files
-  opened through MediaStore, the Storage Access Framework, and the download
-  provider are attributed to the requesting app.
+  and denied opens are recorded separately from reads. With LSPosed or Vector,
+  files opened through MediaStore, the Storage Access Framework, and the
+  download provider are attributed to the requesting app.
 - **Device identifiers and system probes**: Reads of `/proc`, `/sys`, and
   `/dev` entries that identify the device or expose its state, including
   hardware addresses, serial numbers, the ARP table, other processes, and root
@@ -187,7 +191,7 @@ Records are stored locally in SQLite and kept for 30 days.
   presses, and whether an app can capture without Android asking the user.
 - **Permission use**: Uses and refusals of the camera, microphone, location,
   and other sensitive permissions from Android's app-ops records.
-- **Personal data queries (LSPosed)**: Queries for contacts, the call log, text
+- **Personal data queries (LSPosed or Vector)**: Queries for contacts, the call log, text
   messages, and the calendar. Only the collection name and row count are
   recorded, never the specific contact or message.
 - **Other probes**: Commands launched to inspect the device (`getprop`,
@@ -218,18 +222,35 @@ device identifiers. Unselected apps are unaffected.
   browse files an isolated app saved, export or move them to `BigBrother/`
   folders in `Pictures`, `DCIM`, `Movies`, `Music`, or `Download`, or clear
   them. Released apps with leftover files remain accessible under **Jail ›
-  Global settings › Released apps' storage**.
+  Global settings › Released apps' storage**. In **Isolated storage**, tap **Add files** to
+  give the app copies of selected documents. The app may keep or share them.
+- **Clipboard** is blocked by default. With the clipboard hook active,
+  the primary user can select **Ask each time** for an app with its own UID.
+  The dialog shows short plain text immediately. Allow continues the pending
+  read. Deny or a 15-second timeout returns nothing. The app can become
+  unresponsive while waiting. Apply an answer once, for 1, 5, 10, 30 or
+  60 minutes, or until revoked. Remembered answers cover new plain text too.
+  Tap **Ask each time** again to reset. If the hook fails, Android decides
+  access. Accounts have their own setting.
+- **Contacts** returns an empty list by default. Choose [Selected contacts
+  only](docs/sandbox.md#selected-contacts) to share individual names, phone
+  numbers or email addresses. Set a global list or customize it for one app.
+  Select **Contacts Storage** for Big Brother in LSPosed or Vector and
+  restart the device. The app still needs Android’s Contacts permission.
 - **Personal data, sensors, and special access**: Returns empty results for
-  contacts, messages and call log, calendar, clipboard and accounts, body
+  messages and call log, calendar, clipboard and accounts, body
   sensors, and nearby devices. Location also supports **Approximate location**
   (coarse) and **Only while in use** (foreground); camera and microphone
   support **Only while in use**. Notification listeners and accessibility
   services lose access while isolated and get it back when isolation ends.
-- **Identity and app visibility (LSPosed)**: Assigns each app a persistent
+- **Identity and app visibility (LSPosed or Vector)**: Assigns each app a persistent
   virtual `ANDROID_ID` (kept across isolation cycles so the app still looks
   like the same device to its server), zeroes out Google Play services
   advertising ID, Android AdServices ID, and vendor OAIDs, and hides
-  non-system installed apps. Preinstalled apps are also denied the privileged
+  other non-system apps by default. If an isolated app needs to find a
+  companion app, select it under [Installed apps](docs/sandbox.md#installed-apps)
+  in **Global settings** or on the isolated app's page. Android's own
+  visibility rules still apply. Preinstalled apps are also denied the privileged
   permissions that would read phone identifiers, the device's MAC addresses,
   every app's network usage or every account, dump the system services, read
   the system logs, or record the screen, other apps' sound or calls, past
@@ -273,9 +294,9 @@ boot and recovery safeguards, known boundaries, and vulnerability reporting.
 
 ### Recording
 
-- Without LSPosed, access through content providers is not recorded. With
-  LSPosed, only successful calls are recorded, and queries record only the
-  collection and row count, never individual items.
+- Without LSPosed or Vector, access through content providers is not recorded.
+  With LSPosed or Vector, only successful calls are recorded, and queries record
+  only the collection and row count, never individual items.
 - Existence checks, inotify watches, and opens that fail during path lookup are
   matched on the path string the app passed, so unusual path spelling can evade
   them. Successful file opens are resolved from kernel dentries and cannot be
@@ -306,9 +327,9 @@ boot and recovery safeguards, known boundaries, and vulnerability reporting.
 ### Jail
 
 - `ANDROID_ID`, advertising IDs, installed app visibility, and restricting
-  persisted system file-picker grants require the LSPosed **System Framework**
-  scope. Without it, Jail marks those items as not in effect and keeps all
-  other restrictions working.
+  persisted system file-picker grants require the LSPosed or Vector **System
+  Framework** scope. Without it, Jail marks those items as not in effect and
+  keeps all other restrictions working.
 - Isolated processes of a sandboxed app (such as WebView renderers or services
   declared with `isolatedProcess`) run under separate UIDs and do not receive
   the sandbox mounts. Android already denies them shared storage, `ANDROID_ID`,
@@ -341,14 +362,15 @@ manager. Installing `big_brother-<version>.apk` sets up recording directly from
 inside the app without rebooting, and still starts at boot on KernelSU, Magisk,
 and APatch.
 
-### Can I use Big Brother without LSPosed?
+### Can I use Big Brother without LSPosed or Vector?
 
 Yes. All kernel recording (direct file reads, device probes, system service
 calls, sensors, permissions, local connections) and most Jail features
 (isolated storage, personal data, camera/microphone/location modes,
 notification and accessibility isolation, auto-isolation, and network controls)
-work with root alone. See the [Root alone vs. Root with
-LSPosed](#root-alone-vs-root-with-lsposed) table for the exact differences.
+work with root alone. See the [Root alone vs. Root with LSPosed or
+Vector](#root-alone-vs-root-with-lsposed-or-vector) table for the exact
+differences.
 
 ### Will putting an app in Jail break it or stop me from sending photos?
 
@@ -384,9 +406,9 @@ uninstalling Big Brother restores those saved values automatically.
   **Settings › Export logs** and attach the file to an
   [issue](https://github.com/lihenggui/bigbrother/issues).
 - For a Jail item marked **not in effect**: open the app or **Jail › Global
-  settings** to see which part is missing (for example, the LSPosed **System
-  Framework** scope, or a device restriction whose retry budget was hit because
-  another manager kept changing it back).
+  settings** to see which part is missing (for example, the LSPosed or Vector
+  **System Framework** scope, or a device restriction whose retry budget was hit
+  because another manager kept changing it back).
 
 ### Does it drain the battery?
 
@@ -449,7 +471,7 @@ pass them through a ring buffer to a Rust daemon (`bbd`) that classifies and
 stores them in SQLite. For Jail, the daemon combines a kernel `setresuid` gate
 for mount namespaces, a resident Android `FrameworkHelper` for app ops and
 permission state, an eBPF netfilter chain and DNS relay for network rules, and
-an optional LSPosed hook in content providers and System Framework. The Android
+an optional LSPosed or Vector hook in content providers and System Framework. The Android
 app reads the daemon's JSON output as root.
 
 See [docs/how-it-works.md](docs/how-it-works.md) for the recording pipeline and

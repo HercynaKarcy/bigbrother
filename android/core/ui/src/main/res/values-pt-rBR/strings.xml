@@ -74,6 +74,7 @@
     <string name="topic_enabled_services_title">Métodos de entrada e serviços de acessibilidade habilitados</string>
     <string name="topic_sensors_title">Sensores</string>
     <string name="topic_android_id_title">Android ID</string>
+    <string name="topic_drm_id_title">ID de dispositivo DRM</string>
     <string name="topic_device_name_title">Nome do dispositivo</string>
     <string name="topic_camera_title">Câmera</string>
     <string name="topic_microphone_title">Microfone</string>
@@ -238,7 +239,8 @@
     <string name="jail_item_contacts">Contatos</string>
     <string name="jail_item_messages">Mensagens e registro de chamadas</string>
     <string name="jail_item_calendar">Agenda</string>
-    <string name="jail_item_clipboard_accounts">Área de transferência e contas</string>
+    <string name="jail_item_clipboard">Área de transferência</string>
+    <string name="jail_item_accounts">Contas</string>
     <string name="jail_item_location">Localização</string>
     <string name="jail_item_camera">Câmera</string>
     <string name="jail_item_microphone">Microfone</string>
@@ -259,4 +261,9 @@
     <string name="jail_mode_selected_photos">Fotos e vídeos selecionados</string>
     <string name="jail_summary_no_network">Sem rede</string>
     <string name="jail_summary_recording">Registrando conexões</string>
+    <string name="scopes_missing">Escopos não selecionados · %1$d</string>
+    <string name="scopes_restart">Reinicie o dispositivo</string>
+    <string name="scopes_unknown">Não foi possível verificar o escopo</string>
+    <string name="scopes_selected">Todos os escopos selecionados</string>
+    <string name="scopes_hide">Ocultar lembrete</string>
 </resources>

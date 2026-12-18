@@ -54,13 +54,18 @@ use std::{
 
 use anyhow::Context as _;
 
-use super::answers::{HookHealth, HookState};
+use super::answers::{self, HookHealth, HookState};
 use super::{
     Effect, Entry, Global, HookStatus, Resumed, Snapshot, Status,
     items::{KEPT, Settings},
     items_of,
 };
-use crate::{dir::Dir, proc::boot_id, sandbox_item::Item, sync::read};
+use crate::{
+    dir::Dir,
+    proc::boot_id,
+    sandbox_item::{Item, Mode, VisibleApps},
+    sync::read,
+};
 
 /// Keep in sync with `SandboxHook.kt`.
 const LIST: &str = "/data/system/big_brother_sandbox";
@@ -89,6 +94,8 @@ struct Listed {
     package: String,
     install_id: String,
     android_id: String,
+    clipboard_key: Option<String>,
+    visible: Option<VisibleApps>,
     /// The items the hook carries out for it, in the order of
     /// [`HOOKED`](super::items::HOOKED).
     items: Vec<Item>,
@@ -99,11 +106,22 @@ struct Listed {
 /// What the list says of `entry`, to which `items` apply; `None` if the
 /// hook has nothing to do for it.
 fn listed(entry: &Entry, items: &Settings) -> Option<Listed> {
-    let (hooked, withheld) = (items.hooked(), items.withheld_permissions());
+    let mut hooked = items.hooked();
+    // Ineligible apps (secondary users or shared UIDs) have no ask key; leave
+    // them out of the clipboard hook so Android rules apply as reported.
+    if items.clipboard_key().is_none() {
+        hooked.retain(|&item| item != Item::Clipboard);
+    }
+    let withheld = items.withheld_permissions();
     (!hooked.is_empty() || !withheld.is_empty()).then(|| Listed {
         package: entry.package.clone(),
         install_id: entry.install_id.clone(),
         android_id: entry.android_id.clone(),
+        clipboard_key: items.clipboard_key().map(str::to_owned),
+        visible: match items.mode(Item::InstalledApps) {
+            Mode::Allow(apps) => Some(apps),
+            _ => None,
+        },
         items: hooked,
         withheld,
     })
@@ -254,18 +272,19 @@ impl Identity {
             .write(true)
             .create_new(true)
             .custom_flags(libc::O_NOFOLLOW)
-            .mode(0o644)
+            .mode(0o600)
             .open(&temporary)
             .and_then(|mut file| {
                 writeln!(file, "# {revision}")?;
                 writeln!(file, "{}", audio_header(apps))?;
                 file.write_all(owners.as_bytes())?;
                 file.write_all(list_text(apps).as_bytes())?;
-                file.set_permissions(fs::Permissions::from_mode(0o644))?;
-                // system_server is not root: the list must be its own to
-                // read. Not fatal where it is not allowed (a test, not as
-                // root).
-                let _ = std::os::unix::fs::fchown(&file, Some(SYSTEM_UID), Some(SYSTEM_UID));
+                file.set_permissions(fs::Permissions::from_mode(0o600))?;
+                // system_server is not root, so a 0600 list must belong to it.
+                // Unprivileged host tests run as their own uid and skip fchown.
+                if unsafe { libc::geteuid() } == 0 {
+                    std::os::unix::fs::fchown(&file, Some(SYSTEM_UID), Some(SYSTEM_UID))?;
+                }
                 Ok(())
             })
             .and_then(|()| fs::rename(&temporary, &self.list))
@@ -319,6 +338,12 @@ fn list_text(apps: &BTreeMap<u32, Listed>) -> String {
     let mut text = String::new();
     for (uid, listed) in apps {
         text.push_str(&format!("{uid} {}\n", listed.android_id));
+        if let Some(key) = &listed.clipboard_key {
+            text.push_str(&format!("ask {uid} {key}\n"));
+        }
+        if let Some(apps) = &listed.visible {
+            text.push_str(&format!("visible {uid} {}\n", apps.names()));
+        }
         if listed.items != UNNAMED {
             let items: Vec<&str> = listed.items.iter().map(|item| item.name()).collect();
             let items = if items.is_empty() {
@@ -364,7 +389,7 @@ impl Effect for Identity {
         self.write(entry.uid, listed(entry, after))
     }
 
-    fn begin_updates(&mut self) {
+    fn begin_updates(&mut self, _change: &super::effect::GlobalUpdate) {
         self.updates = Some(BTreeMap::new());
     }
 
@@ -442,6 +467,10 @@ impl Effect for Identity {
             return;
         };
         status.hook = parse_status(&text, &boot, self.acknowledged(&text));
+        if status.hook.health.clipboard_hook == HookState::Working {
+            let elapsed = crate::clock::clock_ns(libc::CLOCK_BOOTTIME) / 1_000_000;
+            status.clipboard_choices = answers::clipboard_choices(&text, elapsed);
+        }
         for answer in parse_kept(&text) {
             let index = KEPT.iter().position(|name| *name == answer.permission);
             if let Some(index) =
@@ -519,7 +548,9 @@ fn parse_status(text: &str, boot_id: &str, acknowledged: bool) -> HookStatus {
     let mut status: HookStatus = HookHealth {
         android_id_hook: state("android_id"),
         app_list_hook: state("app_list"),
+        visible_apps_hook: state("visible_apps"),
         uri_grants_hook: state("uri_grants"),
+        clipboard_hook: state("clipboard"),
         ad_id_hook: state("ad_id"),
         permissions_hook: state("permissions"),
         legacy_access_hook: state("legacy_access"),
@@ -607,7 +638,7 @@ mod tests {
             )
         );
         let mode = fs::metadata(dir.join("list")).unwrap().permissions().mode();
-        assert_eq!(mode & 0o777, 0o644);
+        assert_eq!(mode & 0o777, 0o600);
 
         identity.disable(&mut second, &[], &all).unwrap();
         assert_eq!(
@@ -630,7 +661,8 @@ mod tests {
         let mut own = Settings::default();
         for item in [
             Item::Storage,
-            Item::ClipboardAccounts,
+            Item::Accounts,
+            Item::Clipboard,
             Item::Location,
             Item::Microphone,
             Item::NearbyDevices,
@@ -640,7 +672,7 @@ mod tests {
             own.set(item, Some(Mode::Off)).unwrap();
         }
         for (item, mode) in pairs {
-            own.set(*item, Some(*mode)).unwrap();
+            own.set(*item, Some(mode.clone())).unwrap();
         }
         own.over(&Settings::default())
     }
@@ -700,7 +732,7 @@ mod tests {
         let only_accounts = with(&[
             (Item::InstalledApps, Mode::Off),
             (Item::DeviceIds, Mode::Off),
-            (Item::ClipboardAccounts, Mode::On),
+            (Item::Accounts, Mode::On),
         ]);
         started
             .enable(&mut entry(10300, "00000000000000cc"), &[], &only_accounts)
@@ -859,6 +891,21 @@ mod tests {
                         package: String::new(),
                         install_id: String::new(),
                         android_id,
+                        clipboard_key: named
+                            .iter()
+                            .find_map(|s| s.strip_prefix("ask="))
+                            .map(str::to_owned),
+                        visible: named
+                            .iter()
+                            .find_map(|part| part.strip_prefix("visible="))
+                            .map(|names| {
+                                let Mode::Allow(apps) =
+                                    Mode::parse(&format!("allow:{names}")).unwrap()
+                                else {
+                                    unreachable!()
+                                };
+                                apps
+                            }),
                         items: HOOKED
                             .into_iter()
                             .filter(|item| named.contains(&item.name()))
@@ -867,7 +914,10 @@ mod tests {
                         // app op a colon, an item neither.
                         withheld: named
                             .iter()
-                            .filter(|name| name.contains('.') || name.contains(':'))
+                            .filter(|name| {
+                                !name.starts_with("visible=")
+                                    && (name.contains('.') || name.contains(':'))
+                            })
                             .map(|name| {
                                 Item::ALL
                                     .into_iter()
@@ -911,7 +961,11 @@ mod tests {
             let mut status: HookStatus = HookHealth {
                 android_id_hook: expected("android_id"),
                 app_list_hook: expected("app_list"),
+                visible_apps_hook: case
+                    .get("visible_apps")
+                    .map_or(HookState::NotLoaded, |_| expected("visible_apps")),
                 uri_grants_hook: expected("uri_grants"),
+                clipboard_hook: expected("clipboard"),
                 ad_id_hook: expected("ad_id"),
                 permissions_hook: expected("permissions"),
                 legacy_access_hook: expected("legacy_access"),
@@ -927,6 +981,19 @@ mod tests {
                 "{:?}",
                 case.line
             );
+            let choices = answers::clipboard_choices(&case.line, 1);
+            let mut lines = Vec::new();
+            for (uid, pair) in &choices {
+                if let Some(choice) = pair.read {
+                    let action = if choice.allowed { "allow" } else { "deny" };
+                    lines.push(format!("{uid} read {action} {}", choice.until_ms));
+                }
+                if let Some(choice) = pair.write {
+                    let action = if choice.allowed { "allow" } else { "deny" };
+                    lines.push(format!("{uid} write {action} {}", choice.until_ms));
+                }
+            }
+            assert_eq!(lines.join(";"), case.get("choice").unwrap_or(""));
             let kept: Vec<String> = parse_kept(&case.line)
                 .into_iter()
                 .map(|a| format!("{} {} {} {}", a.uid, a.permission, a.pid, a.start))

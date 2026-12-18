@@ -17,6 +17,8 @@
 //! This module lives outside `sandbox/` so the command protocol in
 //! `control.rs` can use these names without depending on the sandbox engine.
 
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 
 /// A kind of data the sandbox can keep from an app.
@@ -31,8 +33,8 @@ pub enum Item {
     /// Messages and the call log.
     Messages,
     Calendar,
-    /// The clipboard and the accounts on the device.
-    ClipboardAccounts,
+    Accounts,
+    Clipboard,
     Location,
     Camera,
     Microphone,
@@ -57,8 +59,8 @@ pub enum Item {
 }
 
 /// What an item does to the app.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
 pub enum Mode {
     /// Nothing: the app gets what the system gives it.
     Off,
@@ -75,4 +77,131 @@ pub enum Mode {
     /// permissions ignored, while photos and videos the user chose in
     /// Android's permission picker remain readable via `MediaStore`.
     SelectedPhotos,
+    /// Ask about each plain-text clipboard read.
+    Ask,
+    /// Installed apps only. The exceptions are part of the mode so an override
+    /// never inherits, or accidentally merges with, another list.
+    Allow(VisibleApps),
+    /// Pinned contact fields shared by followers or selected for one installation.
+    SelectedContacts(ContactSelection),
+}
+
+/// A canonical, validated list shared by all followers of the global setting.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct VisibleApps(Arc<str>);
+
+impl VisibleApps {
+    pub const MAX_BYTES: usize = 16 * 1024;
+
+    fn parse(names: &str) -> Option<Self> {
+        if names.len() > Self::MAX_BYTES {
+            return None;
+        }
+        let mut packages: Vec<_> = names.split('+').collect();
+        if !packages.iter().all(|package| valid_package(package)) {
+            return None;
+        }
+        packages.sort_unstable();
+        packages.dedup();
+        Some(Self(packages.join("+").into()))
+    }
+
+    pub fn names(&self) -> &str {
+        &self.0
+    }
+}
+
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ContactSelection(Arc<str>);
+
+impl std::fmt::Debug for ContactSelection {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ContactSelection")
+    }
+}
+
+impl ContactSelection {
+    // Even with 19-digit IDs the whole rule fits one atomic helper frame.
+    fn parse(text: &str) -> Option<Self> {
+        if text.is_empty() {
+            return Some(Self(text.into()));
+        }
+        if text.len() > 48 * 53 {
+            return None;
+        }
+        let mut rows = std::collections::BTreeMap::new();
+        for row in text.split('+') {
+            let (id, digest) = row.split_once('.')?;
+            let n = id.parse::<i64>().ok()?;
+            if n <= 0
+                || n.to_string() != id
+                || digest.len() != 32
+                || !digest
+                    .bytes()
+                    .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+                || rows.insert(n, row).is_some()
+                || rows.len() > 48
+            {
+                return None;
+            }
+        }
+        Some(Self(
+            rows.into_values().collect::<Vec<_>>().join("+").into(),
+        ))
+    }
+}
+
+fn valid_package(package: &str) -> bool {
+    package.len() <= 255
+        && package.contains('.')
+        && package.split('.').all(|part| {
+            let mut bytes = part.bytes();
+            bytes.next().is_some_and(|b| b.is_ascii_alphabetic())
+                && bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        })
+}
+
+impl Mode {
+    pub fn parse(value: &str) -> Option<Self> {
+        Some(match value {
+            "off" => Self::Off,
+            "on" => Self::On,
+            "coarse" => Self::Coarse,
+            "foreground" => Self::Foreground,
+            "selected_photos" => Self::SelectedPhotos,
+            "ask" => Self::Ask,
+            _ if value.starts_with("selected:") => {
+                Self::SelectedContacts(ContactSelection::parse(value.strip_prefix("selected:")?)?)
+            }
+            _ => Self::Allow(VisibleApps::parse(value.strip_prefix("allow:")?)?),
+        })
+    }
+}
+
+impl std::fmt::Display for Mode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Off => "off",
+            Self::On => "on",
+            Self::Coarse => "coarse",
+            Self::Foreground => "foreground",
+            Self::SelectedPhotos => "selected_photos",
+            Self::Ask => "ask",
+            Self::SelectedContacts(rows) => return write!(f, "selected:{}", rows.0),
+            Self::Allow(apps) => return write!(f, "allow:{}", apps.names()),
+        })
+    }
+}
+
+impl TryFrom<String> for Mode {
+    type Error = &'static str;
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::parse(&value).ok_or("invalid sandbox mode")
+    }
+}
+
+impl From<Mode> for String {
+    fn from(value: Mode) -> Self {
+        value.to_string()
+    }
 }

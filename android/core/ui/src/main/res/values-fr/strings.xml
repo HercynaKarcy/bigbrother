@@ -74,6 +74,7 @@
     <string name="topic_enabled_services_title">Méthodes de saisie et services d\'accessibilité activés</string>
     <string name="topic_sensors_title">Capteurs</string>
     <string name="topic_android_id_title">Android ID</string>
+    <string name="topic_drm_id_title">Identifiant d’appareil DRM</string>
     <string name="topic_device_name_title">Nom de l\'appareil</string>
     <string name="topic_camera_title">Appareil photo</string>
     <string name="topic_microphone_title">Micro</string>
@@ -238,7 +239,8 @@
     <string name="jail_item_contacts">Contacts</string>
     <string name="jail_item_messages">Messages et journaux d\'appels</string>
     <string name="jail_item_calendar">Agenda</string>
-    <string name="jail_item_clipboard_accounts">Presse-papiers et comptes</string>
+    <string name="jail_item_clipboard">Presse-papiers</string>
+    <string name="jail_item_accounts">Comptes</string>
     <string name="jail_item_location">Position</string>
     <string name="jail_item_camera">Appareil photo</string>
     <string name="jail_item_microphone">Micro</string>
@@ -259,4 +261,9 @@
     <string name="jail_mode_selected_photos">Photos et vidéos sélectionnées</string>
     <string name="jail_summary_no_network">Pas de réseau</string>
     <string name="jail_summary_recording">Connexions en cours d’enregistrement</string>
+    <string name="scopes_missing">Portées non sélectionnées · %1$d</string>
+    <string name="scopes_restart">Redémarrez l’appareil</string>
+    <string name="scopes_unknown">Portée du module inconnue</string>
+    <string name="scopes_selected">Toutes les portées sont sélectionnées</string>
+    <string name="scopes_hide">Masquer le rappel</string>
 </resources>

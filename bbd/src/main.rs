@@ -61,7 +61,6 @@ use std::path::{Path, PathBuf};
 
 use clap::{Parser, Subcommand};
 use clock::now;
-use sandbox::items;
 use sandbox_item::{Item, Mode};
 use serde::Serialize;
 
@@ -92,6 +91,34 @@ struct HistoryArgs {
     /// Only the last N hours (default: everything).
     #[arg(long)]
     hours: Option<u32>,
+}
+
+#[derive(clap::Args)]
+struct AppTimelineArgs {
+    #[arg(long)]
+    uid: u32,
+    /// Only the last N hours (default: everything).
+    #[arg(long, conflicts_with_all = ["cursor", "since", "until"])]
+    hours: Option<u32>,
+    /// Inclusive start unix timestamp (default: 0).
+    #[arg(long, conflicts_with = "cursor")]
+    since: Option<i64>,
+    /// Exclusive end unix timestamp (default: now + 1).
+    #[arg(long, conflicts_with = "cursor")]
+    until: Option<i64>,
+    /// Opaque continuation token from the previous page's `next_cursor`.
+    #[arg(long)]
+    cursor: Option<String>,
+    /// Maximum entries returned on this page.
+    #[arg(
+        long,
+        default_value_t = report::DEFAULT_LIMIT,
+        value_parser = clap::value_parser!(u16).range(1..=i64::from(report::MAX_LIMIT))
+    )]
+    limit: u16,
+    /// Include full-range sparse hourly observation counts on this page.
+    #[arg(long)]
+    activity: bool,
 }
 
 #[derive(Subcommand)]
@@ -160,6 +187,8 @@ enum Command {
         #[arg(long, default_value_t = 300)]
         limit: usize,
     },
+    /// One app's chronological activity, most recent first, a page at a time.
+    AppTimeline(AppTimelineArgs),
     /// The periods one app had sensors on, most recent first.
     Sensors {
         #[arg(long)]
@@ -185,7 +214,11 @@ enum Command {
     },
     /// Attach the probes and check that each fires; exits non-zero if one
     /// does not. Requires root.
-    Selftest,
+    Selftest {
+        /// Which eBPF object variant to test (auto tries task-storage, then legacy).
+        #[arg(long, value_enum, default_value_t = probes::Backend::Auto)]
+        backend: probes::Backend,
+    },
     /// Put apps in the sandbox and take them out again. Needs the daemon.
     Sandbox {
         /// Print the daemon's answer as JSON.
@@ -313,7 +346,8 @@ enum SandboxCommand {
     Status,
     /// Set what the sandbox does to an app, item by item, as ITEM=MODE:
     /// MODE is off, on, (for location) coarse, (for location, camera and
-    /// microphone) foreground, or global to follow the global settings again.
+    /// microphone) foreground, (for installed_apps) allow:pkg.one+pkg.two,
+    /// (for contacts) selected:ROW.DIGEST+ROW.DIGEST, or global to follow the global settings again.
     Set {
         package: String,
         #[arg(required = true, value_parser = parse_setting)]
@@ -322,7 +356,8 @@ enum SandboxCommand {
         #[arg(long, default_value_t = 0)]
         user: u32,
     },
-    /// The global settings; with ITEM=MODE arguments, change them.
+    /// Read the global settings or set ITEM=MODE defaults, including
+    /// contacts=selected:ROW.DIGEST+ROW.DIGEST for apps without an override.
     Global {
         #[arg(value_parser = parse_global_setting)]
         settings: Vec<(Item, Mode)>,
@@ -353,6 +388,8 @@ enum SandboxCommand {
 
 #[derive(Subcommand)]
 enum StorageCommand {
+    /// Receive a framed document on stdin for a pinned, isolated app.
+    Import,
     /// File counts and sizes in isolated storage for every sandboxed or released app.
     Summary {
         /// Restrict to one Android user (default: every user).
@@ -436,7 +473,15 @@ fn parse_setting(text: &str) -> Result<(Item, Option<Mode>), String> {
     if mode == "global" {
         return Ok((item, None));
     }
-    let mode = items::parse_mode(mode).ok_or_else(|| format!("{mode}: no such mode"))?;
+    let mode = Mode::parse(mode).ok_or_else(|| {
+        if mode.starts_with("selected:") {
+            "invalid contact selection".to_owned()
+        } else if mode.starts_with("allow:") {
+            "invalid visible app list".to_owned()
+        } else {
+            format!("{mode}: no such mode")
+        }
+    })?;
     Ok((item, Some(mode)))
 }
 
@@ -503,6 +548,7 @@ fn sandbox_command(db: &Path, command: SandboxCommand, json: bool) -> anyhow::Re
 
 fn storage_command(db: &Path, command: StorageCommand, json: bool) -> anyhow::Result<()> {
     match command {
+        StorageCommand::Import => sandbox::storage::import_command(db),
         StorageCommand::Summary { user } => sandbox::storage::summary_command(db, user, json),
         StorageCommand::List {
             package,
@@ -611,7 +657,7 @@ impl Command {
             | Command::SandboxRestoreLines
             | Command::SandboxDetachCovers
             | Command::SandboxRemoveNetwork
-            | Command::Selftest => false,
+            | Command::Selftest { .. } => false,
             _ => true,
         }
     }
@@ -672,6 +718,7 @@ fn main() -> anyhow::Result<()> {
             before.unwrap_or_else(|| now() + 1),
             limit,
         )?),
+        Command::AppTimeline(args) => print_app_timeline(&cli.db, args),
         Command::History(args) => print_history(&cli.db, args),
         Command::Sensors { uid, hours } => {
             print_json(&store::Reader::open(&cli.db)?.sensor_sessions(uid, since(hours))?)
@@ -680,7 +727,7 @@ fn main() -> anyhow::Result<()> {
             print_json(&store::Reader::open(&cli.db)?.screen_sessions(uid, since(hours))?)
         }
         Command::Stats { status_only } => print_json(&read_stats(&cli.db, status_only)?),
-        Command::Selftest => run_selftest(),
+        Command::Selftest { backend } => run_selftest(backend),
         Command::ModuleCheckDb => store::check_module_database(&cli.db),
         Command::Sandbox { json, command } => sandbox_command(&cli.db, command, json),
         Command::Net { json, command } => net_command(&cli.db, command, json),
@@ -691,6 +738,27 @@ fn main() -> anyhow::Result<()> {
         Command::SandboxDetachCovers => sandbox::resolver::detach_recording_covers(&cli.db),
         Command::SandboxRemoveNetwork => sandbox::remove_network(&cli.db),
     }
+}
+
+fn print_app_timeline(db: &Path, args: AppTimelineArgs) -> anyhow::Result<()> {
+    let now_ts = now();
+    let since_ts = match (args.hours, args.since) {
+        (Some(h), _) => now_ts.saturating_sub(i64::from(h) * 3600).max(0),
+        (None, Some(s)) => s,
+        (None, None) => 0,
+    };
+    let until_ts = args.until.unwrap_or(now_ts + 1);
+    print_json(&report::app_timeline(
+        &store::Reader::open(db)?,
+        report::AppTimelineQuery {
+            uid: args.uid,
+            since: since_ts,
+            until: until_ts,
+            cursor: args.cursor.as_deref(),
+            limit: args.limit,
+            include_activity: args.activity,
+        },
+    )?)
 }
 
 fn print_history(db: &Path, args: HistoryArgs) -> anyhow::Result<()> {
@@ -735,8 +803,8 @@ fn run_daemon(options: daemon::Options<'_>) -> anyhow::Result<()> {
         .block_on(daemon::run(options))
 }
 
-fn run_selftest() -> anyhow::Result<()> {
-    if !selftest::command()? {
+fn run_selftest(backend: probes::Backend) -> anyhow::Result<()> {
+    if !selftest::command(backend)? {
         std::process::exit(1);
     }
     Ok(())
@@ -868,6 +936,7 @@ mod tests {
             &["files"],
             &["history", "--uid", "10100", "--path", "path"],
             &["timeline"],
+            &["app-timeline", "--uid", "10100"],
             &["sensors", "--uid", "10100"],
             &["stats"],
             &["stats", "--status-only"],

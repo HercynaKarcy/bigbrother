@@ -28,18 +28,33 @@ internal const val PER_USER_RANGE = 100_000
 /** The first app id given to an installed app; lower ones belong to the system. */
 internal const val FIRST_APPLICATION_UID = 10_000
 
+/** The directory identity is verified before the list becomes readable. */
+internal data class SandboxOwner(val packageName: String, val device: Long, val inode: Long) {
+    companion object {
+        fun parse(fields: List<String>): SandboxOwner? {
+            val device = fields[3].toLongOrNull() ?: return null
+            val inode = fields[4].toLongOrNull() ?: return null
+            return SandboxOwner(fields[2], device, inode)
+        }
+    }
+}
+
+/** Only changes to this installation or its Ask setting can invalidate a pending choice. */
+internal data class ClipboardPolicy(val uid: Int, val owner: SandboxOwner?, val key: ClipboardKey?)
+
 /**
- * What the hook answers differently for a sandboxed uid: its own
- * [androidId], if [ownAndroidId]; no installed app but itself and the
- * system's, if [hidesApps]; if [isolatesStorage], no file grant but those
- * of the moment ([strengthOfTheMoment]); and that it does not hold the
- * [withheldPermissions], which the daemon names for its items.
+ * Hook settings for one uid. [ownAndroidId] selects its private [androidId].
+ * With [hidesApps] enabled, [visiblePackages] lists exceptions to the default
+ * filter. With [isolatesStorage] enabled, only temporary file grants apply
+ * ([strengthOfTheMoment]). The daemon supplies [withheldPermissions].
  */
 internal data class SandboxedUid(
     val androidId: String,
     val ownAndroidId: Boolean = true,
     val hidesApps: Boolean = true,
+    val visiblePackages: Set<String> = emptySet(),
     val isolatesStorage: Boolean = false,
+    val clipboard: ClipboardPolicy? = null,
     val withheldPermissions: Set<String> = emptySet(),
 )
 
@@ -48,8 +63,9 @@ internal data class SandboxedUid(
  * `bbd/src/sandbox/identity.rs`): one `<uid> <android id>` pair per line,
  * separated by white space, the id being 16 hexadecimal digits; a line
  * `items <uid> <item>[,<item>]` naming the hook's items that are on for the
- * uid (`device_ids`, `installed_apps`, `storage`), `none` if there are
- * none; and a line `withhold <uid> <permission>[,<permission>]` naming the
+ * uid (`device_ids`, `installed_apps`, `storage`, `clipboard`), `none` if there are
+ * none. A `visible <uid> <package>[+<package>]` line lists the exceptions
+ * for installed apps. A line `withhold <uid> <permission>[,<permission>]` names the
  * permissions the uid is answered it does not hold, and [PROJECT_MEDIA_OP]
  * if it is answered it may not capture the screen without asking, `none`
  * if there are none. A uid without an `items` line has `device_ids` and
@@ -65,10 +81,30 @@ internal data class SandboxedUid(
  */
 internal fun parseSandboxList(text: String): Map<Int, SandboxedUid> {
     val ids = mutableMapOf<Int, String>()
+    val owners = mutableMapOf<Int, SandboxOwner>()
+    val keys = mutableMapOf<Int, ClipboardKey>()
     val items = mutableMapOf<Int, Set<String>>()
     val withheld = mutableMapOf<Int, Set<String>>()
+    val visible = mutableMapOf<Int, Set<String>>()
+    // The same global selection can apply to hundreds of callers.
+    val selections = mutableMapOf<String, Set<String>>()
     for (line in text.lineSequence()) {
         val fields = line.trim().split(WHITE_SPACE)
+        if (fields.size == 3 && fields[0] == "ask") {
+            ClipboardKey.parse(fields[1], fields[2])?.let { keys[it.uid] = it }
+            continue
+        }
+        if (fields.size == 5 && fields[0] == "owner") {
+            val uid = fields[1].toIntOrNull()
+            val owner = if (uid != null) SandboxOwner.parse(fields) else null
+            if (uid != null && owner != null) owners[uid] = owner
+            continue
+        }
+        if (fields.size == 3 && fields[0] == "visible") {
+            val uid = fields[1].toIntOrNull() ?: continue
+            visible[uid] = selections.getOrPut(fields[2]) { fields[2].split('+').toHashSet() }
+            continue
+        }
         val named = when {
             fields.size == 2 -> null
             fields.size == 3 && fields[0] == ITEMS -> items
@@ -91,7 +127,9 @@ internal fun parseSandboxList(text: String): Map<Int, SandboxedUid> {
             androidId,
             ownAndroidId = ownAndroidId,
             hidesApps = INSTALLED_APPS in named,
+            visiblePackages = if (INSTALLED_APPS in named) visible[uid].orEmpty() else emptySet(),
             isolatesStorage = STORAGE in named,
+            clipboard = if ("clipboard" in named) ClipboardPolicy(uid, owners[uid], keys[uid]) else null,
             withheldPermissions = withheld[uid]?.minus(NONE)
                 ?: if (ownAndroidId) setOf(AD_ID_PERMISSION) else emptySet(),
         )
@@ -156,49 +194,20 @@ internal fun strengthOfTheMoment(modeFlags: Int, ownedModeFlags: Int, globalMode
 }
 
 /**
- * Whether the arguments of a `ContentProvider.Transport.call` are a read of
- * `Settings.Secure.ANDROID_ID`. The settings client asks for it with the
- * method `GET_secure` and the setting name as the argument.
+ * Android checks visibility both when listing apps and when accessing a
+ * provider or service. Filtering system packages here could break WebView,
+ * the media and contacts providers, the file picker or Google Play services.
+ * Packages with the caller's app ID also pass through. For other user apps,
+ * Android decides visibility only if [visiblePackages] includes the package.
  */
-internal fun isAndroidIdRequest(authority: String?, method: String?, arg: String?): Boolean = isSettingsAuthority(authority) && method == "GET_secure" && arg == "android_id"
-
-/**
- * Whether a content URI's authority is the settings provider's. A caller may
- * name the user in it (`0@settings`).
- */
-internal fun isSettingsAuthority(authority: String?): Boolean = authority?.substringAfterLast('@') == "settings"
-
-/** What a query of the settings provider that returns ANDROID_ID asks for. */
-internal enum class AndroidIdQuery {
-    /** That one setting: `content://settings/secure/android_id`. */
-    ROW,
-
-    /** The secure table as a whole, which has it among its rows. */
-    TABLE,
-}
-
-/**
- * Whether a query of the settings provider with this path returns
- * ANDROID_ID, and how. This is the other way to the value, past
- * `Settings.Secure.getString`.
- */
-internal fun androidIdQuery(pathSegments: List<String>): AndroidIdQuery? = when {
-    pathSegments.firstOrNull() != "secure" -> null
-    pathSegments.size == 1 -> AndroidIdQuery.TABLE
-    pathSegments.size == 2 && pathSegments[1] == "android_id" -> AndroidIdQuery.ROW
-    else -> null
-}
-
-/**
- * Whether a sandboxed app calling as [callingUid] must not see the package
- * with app id [targetAppId]. The apps the user installed, other than itself,
- * are hidden. What came with the system stays visible, whatever its app id:
- * the WebView, the media and contacts providers, the file picker and Google
- * Play services are packages of the system image with app ids of their own,
- * and the same check decides whether an app may reach them at all. Packages
- * sharing the caller's uid stay visible too.
- */
-internal fun hideFromSandboxed(callingUid: Int, targetAppId: Int, targetIsSystem: Boolean): Boolean = !targetIsSystem && targetAppId >= FIRST_APPLICATION_UID && targetAppId != callingUid % PER_USER_RANGE
+internal inline fun hideFromSandboxed(
+    callingUid: Int,
+    targetAppId: Int,
+    targetIsSystem: Boolean,
+    visiblePackages: Set<String>,
+    packageName: () -> String?,
+): Boolean = !targetIsSystem && targetAppId >= FIRST_APPLICATION_UID && targetAppId != callingUid % PER_USER_RANGE &&
+    (visiblePackages.isEmpty() || packageName() !in visiblePackages)
 
 /**
  * The permission Google Play services checks before it gives an app that
@@ -318,7 +327,9 @@ internal fun isIdProvider(name: String): Boolean = name.substringAfterLast('@') 
 internal fun sandboxStatusText(
     androidId: HookState,
     appList: HookState,
+    visibleApps: HookState,
     uriGrants: HookState,
+    clipboard: HookState,
     adId: HookState,
     permissions: HookState,
     legacyAccess: HookState,
@@ -337,7 +348,9 @@ internal fun sandboxStatusText(
     }
     part("android_id", androidId)
     part("app_list", appList)
+    part("visible_apps", visibleApps)
     part("uri_grants", uriGrants)
+    part("clipboard", clipboard)
     part("ad_id", adId)
     part("permissions", permissions)
     part("legacy_access", legacyAccess)
@@ -355,6 +368,16 @@ internal enum class HookState(val id: String) {
     INCOMPATIBLE("incompatible"),
     DEGRADED("degraded"),
     WORKING("working"),
+}
+
+/**
+ * Combines a primary hook state with a required dependency hook state.
+ * A non-working dependency marks the combined feature unavailable so status
+ * reports reflect actual enforcement.
+ */
+internal fun combinedHealth(primary: HookState, dependency: HookState): HookState = when {
+    primary != HookState.WORKING -> primary
+    else -> dependency
 }
 
 private val WHITE_SPACE = Regex("\\s+")

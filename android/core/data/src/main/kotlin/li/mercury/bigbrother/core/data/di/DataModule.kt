@@ -24,10 +24,13 @@ import li.mercury.bigbrother.core.data.bbd.BbdDataSource
 import li.mercury.bigbrother.core.data.bbd.RootShellBbdDataSource
 import li.mercury.bigbrother.core.data.repository.AccessRepository
 import li.mercury.bigbrother.core.data.repository.AppInfoRepository
+import li.mercury.bigbrother.core.data.repository.ContactRepository
 import li.mercury.bigbrother.core.data.repository.DataStoreUserDataRepository
+import li.mercury.bigbrother.core.data.repository.DefaultHookStatusRepository
 import li.mercury.bigbrother.core.data.repository.DiagnosticsRepository
 import li.mercury.bigbrother.core.data.repository.FileAccessRepository
 import li.mercury.bigbrother.core.data.repository.FirstLaunchRepository
+import li.mercury.bigbrother.core.data.repository.HookStatusRepository
 import li.mercury.bigbrother.core.data.repository.InstalledAppRepository
 import li.mercury.bigbrother.core.data.repository.LocalFirstLaunchRepository
 import li.mercury.bigbrother.core.data.repository.MediaFileScanner
@@ -36,6 +39,7 @@ import li.mercury.bigbrother.core.data.repository.NetworkRepository
 import li.mercury.bigbrother.core.data.repository.PackageManagerAppInfoRepository
 import li.mercury.bigbrother.core.data.repository.PackageManagerInstalledAppRepository
 import li.mercury.bigbrother.core.data.repository.RootAccessRepository
+import li.mercury.bigbrother.core.data.repository.RootContactRepository
 import li.mercury.bigbrother.core.data.repository.RootFileAccessRepository
 import li.mercury.bigbrother.core.data.repository.RootMediaFileScanner
 import li.mercury.bigbrother.core.data.repository.RootModuleRepository
@@ -50,6 +54,12 @@ import li.mercury.bigbrother.core.data.repository.ZipDiagnosticsRepository
 @Module
 @InstallIn(SingletonComponent::class)
 internal abstract class DataModule {
+    @Binds
+    abstract fun bindsHookStatusRepository(repository: DefaultHookStatusRepository): HookStatusRepository
+
+    @Binds
+    abstract fun bindsContactRepository(repository: RootContactRepository): ContactRepository
+
     @Binds
     abstract fun bindsBbdDataSource(dataSource: RootShellBbdDataSource): BbdDataSource
 

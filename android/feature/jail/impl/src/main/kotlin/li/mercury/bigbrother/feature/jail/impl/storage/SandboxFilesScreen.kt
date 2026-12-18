@@ -17,6 +17,8 @@
 package li.mercury.bigbrother.feature.jail.impl.storage
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -52,7 +54,6 @@ import li.mercury.bigbrother.core.ui.ContentKind
 import li.mercury.bigbrother.core.ui.FadeThrough
 import li.mercury.bigbrother.core.ui.LoadFailureMessage
 import li.mercury.bigbrother.core.ui.Message
-import li.mercury.bigbrother.core.ui.Note
 import li.mercury.bigbrother.core.ui.Reveal
 import li.mercury.bigbrother.core.ui.SectionHeader
 import li.mercury.bigbrother.core.ui.animatedRow
@@ -64,6 +65,9 @@ import li.mercury.bigbrother.feature.jail.impl.network.formatBytes
 /** Actions wired from [SandboxFilesScreen] to its ViewModel or test callbacks. */
 internal class SandboxFilesActions(
     val onBack: () -> Unit = {},
+    val onPick: () -> Unit = {},
+    val onConfirmImport: (List<String>) -> Unit = {},
+    val onCancelImport: () -> Unit = {},
     val onRefresh: () -> Unit = {},
     val onToggleSelection: (String) -> Unit = {},
     val onSelectAll: () -> Unit = {},
@@ -82,6 +86,9 @@ fun SandboxFilesScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { selection ->
+        viewModel.pick(selection.map { it.toString() })
+    }
     LifecycleResumeEffect(viewModel) {
         viewModel.refresh()
         onPauseOrDispose {}
@@ -91,6 +98,9 @@ fun SandboxFilesScreen(
         actions = SandboxFilesActions(
             onBack = onBack,
             onRefresh = viewModel::refresh,
+            onPick = { picker.launch(arrayOf("*/*")) },
+            onConfirmImport = viewModel::confirmImport,
+            onCancelImport = viewModel::cancelImport,
             onToggleSelection = viewModel::toggleSelection,
             onSelectAll = viewModel::selectAll,
             onClearSelection = viewModel::clearSelection,
@@ -131,6 +141,7 @@ internal fun SandboxFilesScreen(
                     background = background,
                     scrollBehavior = scrollBehavior,
                     onBack = actions.onBack,
+                    onPick = actions.onPick,
                     onSelectAll = actions.onSelectAll,
                     onClearSelection = actions.onClearSelection,
                 )
@@ -165,6 +176,7 @@ internal fun SandboxFilesScreen(
             }
         }
     }
+    ImportDialog(state, actions)
     StorageDialogs(
         dialog = dialog,
         selectedCount = state.selected.size,
@@ -207,12 +219,6 @@ private fun SandboxFilesList(
                 onClearAll = { onOpenDialog(StorageDialogKind.CLEAR_ALL) },
                 onClearSelection = { onOpenDialog(StorageDialogKind.CLEAR_SELECTED) },
                 modifier = Modifier.animatedRow(this, MaterialTheme.motionScheme),
-            )
-        }
-        item(key = "export_note", contentType = "note") {
-            Note(
-                stringResource(R.string.jail_storage_export_note),
-                Modifier.animatedRow(this, MaterialTheme.motionScheme),
             )
         }
         if (state.truncated) {

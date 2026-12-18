@@ -75,6 +75,7 @@ import li.mercury.bigbrother.core.ui.appDisplayName
 import li.mercury.bigbrother.core.ui.appLabelArgument
 import li.mercury.bigbrother.core.ui.appLabelStyle
 import li.mercury.bigbrother.core.ui.failureReason
+import li.mercury.bigbrother.core.ui.label
 import li.mercury.bigbrother.core.ui.ltrContent
 import li.mercury.bigbrother.core.ui.rawTextSemantics
 import li.mercury.bigbrother.core.ui.relativeTime
@@ -120,6 +121,7 @@ internal fun RecordScreen(
     // As a pane it reaches the top of the window, under the status bar; in a
     // bottom sheet it starts below it.
     val top = if (LocalShowsDetailBesideList.current) Modifier.statusBarsPadding() else Modifier
+    var showAllDetails by rememberSaveable { mutableStateOf(false) }
     LazyColumn(
         modifier = top,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp + bottom),
@@ -137,13 +139,14 @@ internal fun RecordScreen(
                 BigBrotherLoadingIndicator(Modifier.animatedRow(this, MaterialTheme.motionScheme).fillMaxWidth().padding(vertical = 48.dp))
             }
 
-            // Records age out of the range, so a link can outlive them.
+            // Records age out of the range, so a link can outlive them; never claim empty when truncated.
             group == null -> item(key = "gone", contentType = "empty") {
-                Message(stringResource(UiR.string.empty_title), "", Modifier.animatedRow(this, MaterialTheme.motionScheme).fillParentMaxHeight(0.5f))
+                val message = stringResource(if (state.truncated) R.string.results_truncated else UiR.string.empty_title)
+                Message(message, "", Modifier.animatedRow(this, MaterialTheme.motionScheme).fillParentMaxHeight(0.5f))
             }
 
             else -> {
-                recordDetailsSection(state.details)
+                recordDetailsSection(state.details, showAllDetails, onShowAll = { showAllDetails = true })
                 sensorSessionsSection(state, now, onRetry)
                 screenSessionsSection(state, group.topic, now, onRetry)
                 recordHistorySection(state, onRetry)
@@ -152,10 +155,39 @@ internal fun RecordScreen(
     }
 }
 
-private fun LazyListScope.recordDetailsSection(details: List<RecordDetail>) {
-    if (details.isNotEmpty()) {
-        item(key = "details-header", contentType = "section") { SectionHeader(stringResource(R.string.record_details), Modifier.animatedRow(this, MaterialTheme.motionScheme)) }
-        item(key = "details", contentType = "details") { Details(details, Modifier.animatedRow(this, MaterialTheme.motionScheme)) }
+private fun LazyListScope.recordDetailsSection(
+    details: List<RecordDetail>,
+    showAll: Boolean,
+    onShowAll: () -> Unit,
+) {
+    if (details.isEmpty()) return
+    val limit = if (details.any { it is RecordDetail.Property }) PROPERTIES_SHOWN else DETAILS_SHOWN
+    val shown = if (showAll) details else details.take(limit)
+    item(key = "details-header", contentType = "section") {
+        SectionHeader(stringResource(R.string.record_details), Modifier.animatedRow(this, MaterialTheme.motionScheme))
+    }
+    itemsIndexed(shown, key = { index, detail -> "detail:$index:${detail.hashCode()}" }, contentType = { _, _ -> "detail" }) { _, detail ->
+        SelectionContainer(
+            modifier = Modifier
+                .animatedRow(this, MaterialTheme.motionScheme)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 1.dp),
+        ) {
+            Detail(detail)
+        }
+    }
+    if (shown.size < details.size) {
+        item(key = "details-more", contentType = "action") {
+            TextButton(
+                onClick = onShowAll,
+                contentPadding = PaddingValues(0.dp),
+                modifier = Modifier
+                    .animatedRow(this, MaterialTheme.motionScheme)
+                    .padding(horizontal = 16.dp),
+            ) {
+                Text(stringResource(R.string.show_all_details, details.size))
+            }
+        }
     }
 }
 
@@ -234,7 +266,13 @@ private fun LazyListScope.recordHistorySection(state: RecordUiState, onRetry: ()
     } else {
         // A run is known by its first access, which newer ones do not change.
         itemsIndexed(runs, key = { _, run -> "run:${run.start}" }, contentType = { _, _ -> "run" }) { index, run ->
-            AccessRunItem(run, ListItemDefaults.segmentedShapes(index, runs.size), Modifier.animatedRow(this, MaterialTheme.motionScheme))
+            AccessRunItem(
+                run = run,
+                shapes = ListItemDefaults.segmentedShapes(index, runs.size),
+                modifier = Modifier.animatedRow(this, MaterialTheme.motionScheme),
+                highlighted = index == state.highlightedRunIndex,
+                highlightedTime = state.highlightedTimestamp.takeIf { index == state.highlightedRunIndex },
+            )
         }
         if (state.partialHistory) {
             item(key = "partial", contentType = "note") {
@@ -284,8 +322,13 @@ private fun Header(state: RecordUiState, uid: Int, packageName: String, onClose:
                     style = MaterialTheme.typography.titleLarge.ltrContent(title == null),
                 )
                 val app = appDisplayName(AppSummary(uid, packageName, emptyMap(), 0), state.appInfo)
-                val subtitle = group?.let { stringResource(R.string.header_subtitle, appLabelArgument(app, packageName), stringResource(it.category.title)) }
+                val baseSubtitle = group?.let { stringResource(R.string.header_subtitle, appLabelArgument(app, packageName), stringResource(it.category.title)) }
                     ?: app
+                val subtitle = if (state.fromFocusedPeriod) {
+                    baseSubtitle + stringResource(UiR.string.dot_separator) + stringResource(state.range.label)
+                } else {
+                    baseSubtitle
+                }
                 val style = MaterialTheme.typography.bodyMedium
                 Text(
                     subtitle,
@@ -320,49 +363,55 @@ private fun Summary(group: TopicGroup, modifier: Modifier = Modifier) {
     if (group.allowed == 0) DeniedText(summary, modifier) else Text(summary, modifier, style = MaterialTheme.typography.bodyLarge)
 }
 
-/** What exactly was accessed: commands run, properties read, addresses contacted. */
-@Composable
-private fun Details(details: List<RecordDetail>, modifier: Modifier = Modifier) {
-    var showAll by rememberSaveable { mutableStateOf(false) }
-    val limit = if (details.any { it is RecordDetail.Property }) PROPERTIES_SHOWN else DETAILS_SHOWN
-    val shown = if (showAll) details else details.take(limit)
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            // Showing all grows the list rather than pushing what follows down at once.
-            .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        SelectionContainer {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (detail in shown) Detail(detail)
-            }
-        }
-        Reveal(shown.size < details.size) {
-            TextButton(onClick = { showAll = true }, contentPadding = PaddingValues(0.dp)) {
-                Text(stringResource(R.string.show_all_details, details.size))
-            }
-        }
-    }
-}
-
-/** A detail as recorded; a property the app knows a name for, by that name first. */
+/** A detail as recorded; a property or known item shows its name first, apps show package and install state. */
 @Composable
 private fun Detail(detail: RecordDetail) {
-    val raw = when (detail) {
-        is RecordDetail.Property -> detail.property
-        is RecordDetail.Plain -> detail.text
-        is RecordDetail.App -> detail.packageName
-    }
-    val name = (detail as? RecordDetail.Property)?.let { propertyName(it.property) }
-    Column(if (name != null) Modifier.padding(vertical = 4.dp) else Modifier) {
-        if (name != null) Text(stringResource(name), style = MaterialTheme.typography.bodyLarge)
-        Text(
-            raw,
+    when (detail) {
+        is RecordDetail.Labeled -> Text(
+            text = stringResource(detail.labelRes),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(vertical = 2.dp),
+        )
+
+        is RecordDetail.App -> Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = detail.packageName,
+                style = MaterialTheme.typography.bodySmall.ltrContent(),
+                fontFamily = FontFamily.Monospace,
+                modifier = Modifier.weight(1f),
+            )
+            if (detail.absent) {
+                Text(
+                    text = stringResource(R.string.detail_app_not_installed),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        is RecordDetail.Property -> {
+            val name = propertyName(detail.property)
+            Column(if (name != null) Modifier.padding(vertical = 4.dp) else Modifier) {
+                if (name != null) Text(stringResource(name), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    detail.property,
+                    style = MaterialTheme.typography.bodySmall.ltrContent(),
+                    fontFamily = FontFamily.Monospace,
+                    color = if (name != null) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
+                )
+            }
+        }
+
+        is RecordDetail.Plain -> Text(
+            detail.text,
             style = MaterialTheme.typography.bodySmall.ltrContent(),
             fontFamily = FontFamily.Monospace,
-            color = if (name != null) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
         )
     }
 }

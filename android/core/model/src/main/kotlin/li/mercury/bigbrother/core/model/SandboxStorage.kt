@@ -65,6 +65,7 @@ data class SandboxStorageSummary(
 
 /** Detailed file listing for one app's isolated storage. */
 data class SandboxStorageListing(
+    val canImport: Boolean = false,
     val uid: Int,
     val packageName: String,
     val enabled: Boolean,
@@ -96,3 +97,13 @@ data class SandboxClearResult(
     /** Non-null when an earlier batch succeeded before a later batch failed. */
     val partialFailure: LoadFailure? = null,
 )
+
+/** Transient picker result. Never persisted or logged. */
+class PickedDocument(val uri: String, val name: String, val size: Long?) {
+    fun accepts(candidate: String): Boolean = size?.let { it in 0..2_147_483_648L } != false &&
+        candidate.isNotBlank() && candidate.trim() == candidate && !candidate.startsWith('.') && !candidate.endsWith('.') &&
+        !candidate.equals("android", true) && candidate.encodeToByteArray().size <= 255 && candidate.encodeToByteArray().decodeToString() == candidate &&
+        candidate.none { it.isISOControl() || it.category == CharCategory.FORMAT || it in "/\\:*?\"<>|" }
+}
+
+enum class ImportResult { COPIED, EXISTS, UNCERTAIN }

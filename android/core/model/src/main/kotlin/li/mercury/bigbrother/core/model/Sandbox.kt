@@ -26,7 +26,8 @@ enum class SandboxItem(val id: String) {
     CONTACTS("contacts"),
     MESSAGES("messages"),
     CALENDAR("calendar"),
-    CLIPBOARD_ACCOUNTS("clipboard_accounts"),
+    CLIPBOARD("clipboard"),
+    ACCOUNTS("accounts"),
     LOCATION("location"),
     CAMERA("camera"),
     MICROPHONE("microphone"),
@@ -51,9 +52,10 @@ enum class SandboxItem(val id: String) {
             else -> SandboxMode.ON
         }
 
-    /** The modes it can be set to, the one it starts with first. */
+    /** The fixed modes, default first. Installed apps also accepts a list of package names. */
     val modes: List<SandboxMode>
         get() = when (this) {
+            CLIPBOARD -> listOf(SandboxMode.ON, SandboxMode.ASK, SandboxMode.OFF)
             STORAGE -> listOf(SandboxMode.ON, SandboxMode.SELECTED_PHOTOS, SandboxMode.OFF)
             LOCATION -> listOf(SandboxMode.ON, SandboxMode.COARSE, SandboxMode.FOREGROUND, SandboxMode.OFF)
             CAMERA, MICROPHONE -> listOf(SandboxMode.ON, SandboxMode.FOREGROUND, SandboxMode.OFF)
@@ -151,7 +153,7 @@ enum class SandboxItem(val id: String) {
 
             NETWORK, NETWORK_RECORD -> listOf("android.permission.INTERNET")
 
-            STORAGE, CPU_INFO, CLIPBOARD_ACCOUNTS, DEVICE_IDS, INSTALLED_APPS -> emptyList()
+            STORAGE, CPU_INFO, CLIPBOARD, ACCOUNTS, DEVICE_IDS, INSTALLED_APPS -> emptyList()
         }
 
     /** Whether an app whose manifest names [requested] can get this data. */
@@ -186,11 +188,17 @@ enum class SandboxPart(val id: String) {
     /** The LSPosed hook in system_server, hiding the installed apps. */
     APP_LIST_HOOK("app_list_hook"),
 
+    /** The package manager can identify individual apps for exceptions. */
+    VISIBLE_APPS_HOOK("visible_apps_hook"),
+
     /**
      * The LSPosed hook in system_server, holding the app to the file grants
      * of the moment rather than those it kept from before.
      */
     URI_GRANTS_HOOK("uri_grants_hook"),
+    CLIPBOARD_HOOK("clipboard_hook"),
+    CONTACTS_HOOK("contacts_hook"),
+    CONTACTS_UNKNOWN("contacts_unknown"),
 
     /**
      * The LSPosed hook in system_server, keeping from the app the services
@@ -264,30 +272,89 @@ enum class SandboxHookState(val id: String) {
 }
 
 /** What an item does to the app. */
-enum class SandboxMode(val id: String) {
+sealed class SandboxMode(val id: String) {
     /** The app gets what the system gives it. */
-    OFF("off"),
+    data object OFF : SandboxMode("off")
 
     /** An empty, made-up or separate answer, with the permission shown as granted. */
-    ON("on"),
+    data object ON : SandboxMode("on")
 
     /** For location: an approximate one only. */
-    COARSE("coarse"),
+    data object COARSE : SandboxMode("coarse")
 
     /** For location, camera and microphone: only while the app is in use. */
-    FOREGROUND("foreground"),
+    data object FOREGROUND : SandboxMode("foreground")
 
     /** For storage on Android 14+: isolated storage with user-selected photos readable. */
-    SELECTED_PHOTOS("selected_photos"),
-    ;
+    @Suppress("ktlint:standard:class-naming") // Keep the fixed modes named like the original enum constants.
+    data object SELECTED_PHOTOS : SandboxMode("selected_photos")
+    data object ASK : SandboxMode("ask")
+
+    /** Only these additional package names pass through to Android's visibility check. */
+    class Allow(packages: Set<String>) : SandboxMode("allow:" + packages.sorted().joinToString("+")) {
+        val packages: Set<String> = packages.toSet()
+
+        init {
+            require(validSelection(packages))
+        }
+
+        override fun equals(other: Any?): Boolean = other is Allow && id == other.id
+        override fun hashCode(): Int = id.hashCode()
+        override fun toString(): String = "Allow(${packages.size})"
+    }
+
+    /** An empty selection shares no rows. */
+    class SelectedContacts(grants: Set<ContactGrant>) : SandboxMode("selected:" + grants.sortedBy { it.rowId }.joinToString("+") { it.token }) {
+        val rows = grants.associateBy { it.rowId }
+        init {
+            require(grants.size <= ContactGrant.MAX_ROWS && rows.size == grants.size)
+        }
+        override fun equals(other: Any?) = other is SelectedContacts && id == other.id
+        override fun hashCode() = id.hashCode()
+        override fun toString() = "SelectedContacts(${rows.size})"
+
+        companion object {
+            fun parse(id: String): SelectedContacts? {
+                if (!id.startsWith("selected:") || id.length > 9 + ContactGrant.MAX_ROWS * 53) return null
+                val body = id.removePrefix("selected:")
+                if (body.isEmpty()) return SelectedContacts(emptySet())
+                val grants = body.split('+').map { ContactGrant.parse(it) ?: return null }
+                if (grants.size > ContactGrant.MAX_ROWS || grants.distinctBy { it.rowId }.size != grants.size) return null
+                return SelectedContacts(grants.toSet())
+            }
+        }
+    }
 
     /** Whether the item keeps anything from the app. */
     val isOn: Boolean get() = this != OFF
 
     companion object {
-        fun fromId(id: String): SandboxMode? = entries.firstOrNull { it.id == id }
+        private const val MAX_VISIBLE_BYTES = 16 * 1024
+        private val packageName = Regex("[A-Za-z][A-Za-z0-9_]*(?:[.][A-Za-z][A-Za-z0-9_]*)+")
+
+        fun validSelection(names: Set<String>): Boolean = names.isNotEmpty() &&
+            names.sumOf { it.length + 1 } - 1 <= MAX_VISIBLE_BYTES &&
+            names.all { it.length <= 255 && packageName.matches(it) }
+
+        fun fromId(id: String): SandboxMode? = when (id) {
+            OFF.id -> OFF
+            ON.id -> ON
+            COARSE.id -> COARSE
+            FOREGROUND.id -> FOREGROUND
+            SELECTED_PHOTOS.id -> SELECTED_PHOTOS
+            ASK.id -> ASK
+            else -> parseAllow(id) ?: SelectedContacts.parse(id)
+        }
+
+        private fun parseAllow(id: String): Allow? {
+            if (!id.startsWith("allow:") || id.length > MAX_VISIBLE_BYTES + "allow:".length) return null
+            return id.removePrefix("allow:").split('+').toSet().takeIf(::validSelection)?.let(::Allow)
+        }
     }
 }
+
+/** An answer remembered by the active hook. A zero deadline lasts until the user resets it. */
+data class ClipboardDecision(val allowed: Boolean, val untilElapsedMillis: Long)
 
 /** An app in the sandbox, or one that was and kept its settings. */
 data class SandboxedApp(
@@ -317,6 +384,8 @@ data class SandboxedApp(
     val installId: String = "",
     /** When auto-isolation put this app in Jail, in seconds since the epoch; null for manually added apps. */
     val autoIsolatedAt: Long? = null,
+    val clipboardDecision: ClipboardDecision? = null,
+    val clipboardWriteDecision: ClipboardDecision? = null,
 ) {
     val userId: Int get() = userIdOf(uid)
 
@@ -324,7 +393,10 @@ data class SandboxedApp(
     fun modeOf(item: SandboxItem): SandboxMode = items[item] ?: item.default
 
     /** In the sandbox with an item on that takes app ops. */
-    val needsAppOps: Boolean get() = enabled && SandboxItem.entries.any { SandboxPart.APP_OPS in it.parts && modeOf(it).isOn }
+    val needsAppOps: Boolean
+        get() = enabled && SandboxItem.entries.any {
+            SandboxPart.APP_OPS in it.parts && modeOf(it).isOn && !(it == SandboxItem.CLIPBOARD && modeOf(it) == SandboxMode.ASK)
+        }
 }
 
 /** Which parts of the sandbox work on this device. */
@@ -371,7 +443,19 @@ data class SandboxStatus(
     val hookHealth: Map<SandboxPart, SandboxHookState> = emptyMap(),
 ) {
     /** The parts of [item] not in place on this device, for every app. */
-    fun unmet(item: SandboxItem): Set<SandboxPart> = item.parts.filterTo(mutableSetOf(), ::lacks)
+    fun unmet(item: SandboxItem, mode: SandboxMode = item.default): Set<SandboxPart> {
+        if (mode is SandboxMode.SelectedContacts) return emptySet() // Reported per installation in the app list.
+        val missing = item.parts.filterTo(mutableSetOf(), ::lacks)
+        if (item == SandboxItem.INSTALLED_APPS && mode is SandboxMode.Allow && appListHook && lacks(SandboxPart.VISIBLE_APPS_HOOK)) {
+            missing.add(SandboxPart.VISIBLE_APPS_HOOK)
+        }
+        if (item == SandboxItem.CLIPBOARD && mode == SandboxMode.ASK) {
+            // Ask intercepts reads in the hook instead of holding the clipboard app op.
+            missing.remove(SandboxPart.APP_OPS)
+            if (lacks(SandboxPart.CLIPBOARD_HOOK)) missing.add(SandboxPart.CLIPBOARD_HOOK)
+        }
+        return missing
+    }
 
     /** Whether [part] is not in place on this device. */
     fun lacks(part: SandboxPart): Boolean = when (part) {
@@ -386,11 +470,13 @@ data class SandboxStatus(
 
         SandboxPart.APP_OPS -> !appOps
 
-        SandboxPart.APP_OPS_UNKNOWN -> false
+        SandboxPart.APP_OPS_UNKNOWN, SandboxPart.CONTACTS_UNKNOWN, SandboxPart.CONTACTS_HOOK -> false
 
         SandboxPart.ANDROID_ID_HOOK -> !androidIdHook
 
         SandboxPart.APP_LIST_HOOK -> !appListHook
+
+        SandboxPart.VISIBLE_APPS_HOOK, SandboxPart.CLIPBOARD_HOOK -> hookHealth[part] != SandboxHookState.WORKING
 
         SandboxPart.URI_GRANTS_HOOK -> !uriGrantsHook
 

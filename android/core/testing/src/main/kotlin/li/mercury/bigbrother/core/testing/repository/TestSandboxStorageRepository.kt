@@ -19,9 +19,12 @@ package li.mercury.bigbrother.core.testing.repository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import li.mercury.bigbrother.core.data.RecordsException
 import li.mercury.bigbrother.core.data.repository.SandboxStorageRepository
+import li.mercury.bigbrother.core.model.ImportResult
 import li.mercury.bigbrother.core.model.LoadFailure
+import li.mercury.bigbrother.core.model.PickedDocument
 import li.mercury.bigbrother.core.model.SandboxAppStorage
 import li.mercury.bigbrother.core.model.SandboxClearResult
 import li.mercury.bigbrother.core.model.SandboxExportResult
@@ -32,6 +35,14 @@ import li.mercury.bigbrother.core.model.userIdOf
 
 /** Test fake for [SandboxStorageRepository] keyed by exact sandbox UID and package. */
 class TestSandboxStorageRepository : SandboxStorageRepository {
+    var onImport: (suspend () -> Unit)? = null
+    val imports = mutableListOf<Pair<String, String>>()
+    override suspend fun inspect(uri: String): PickedDocument = PickedDocument(uri, "demo.txt", 4)
+    override suspend fun importFile(uid: Int, packageName: String, installId: String, document: PickedDocument): ImportResult {
+        imports.add(installId to document.name)
+        onImport?.invoke()
+        return ImportResult.COPIED
+    }
     private val _revision = MutableStateFlow(0L)
     override val revision: StateFlow<Long> = _revision.asStateFlow()
     var summary: SandboxStorageSummary = SandboxStorageSummary()
@@ -77,6 +88,7 @@ class TestSandboxStorageRepository : SandboxStorageRepository {
     ) {
         val totalBytes = files.sumOf { it.size }
         listings[uid to packageName] = SandboxStorageListing(
+            canImport = enabled && installId.isNotEmpty(),
             uid = uid,
             packageName = packageName,
             enabled = enabled,
@@ -149,7 +161,7 @@ class TestSandboxStorageRepository : SandboxStorageRepository {
             val remaining = current.files - selected.toSet()
             setAppFiles(current.uid, packageName, current.enabled, remaining, current.truncated, current.omitted, current.installId)
         }
-        if (selected.isNotEmpty()) _revision.value++
+        if (selected.isNotEmpty()) _revision.update { it + 1 }
         return SandboxExportResult(
             exported = selected.size,
             removed = if (move) selected.size else 0,
@@ -184,7 +196,7 @@ class TestSandboxStorageRepository : SandboxStorageRepository {
             if (paths == null) 0 else current.omitted,
             current.installId,
         )
-        if (selected.isNotEmpty()) _revision.value++
+        if (selected.isNotEmpty()) _revision.update { it + 1 }
         return SandboxClearResult(
             deleted = selected.size,
             freedBytes = selected.sumOf { it.size },

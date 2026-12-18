@@ -26,8 +26,8 @@ use crate::{
 use super::{
     DISABLE_ALL_WAIT, Entry, Sandbox,
     answers::{Configured, GlobalItems},
-    effect::Change,
-    items::{self, Settings},
+    effect::{Change, GlobalUpdate},
+    items::Settings,
     items_of,
 };
 
@@ -69,14 +69,19 @@ impl Sandbox {
             "the installation has changed"
         );
         entry.package = owner;
-        let mut own = Settings::parse(&entry.settings);
-        for (item, mode) in changes {
-            own.set(*item, *mode)?;
-        }
+        let global = self.global_read().clone();
+        let own = apply_configure_changes(&entry.settings, uid, current, &global, changes)?;
         let before = self.items(&entry);
         let previous = entry.clone();
         entry.settings = own.to_text();
         let after = self.items(&entry);
+        if changes.contains_key(&Item::Contacts)
+            && matches!(after.mode(Item::Contacts), Mode::SelectedContacts(_))
+            && !matches!(before.mode(Item::Contacts), Mode::SelectedContacts(_))
+            && super::contacts::eligible(uid, current)
+        {
+            super::contacts::require_capacity(writer, packages, &self.global_read(), Some(uid))?;
+        }
         if !entry.enabled || before == after {
             writer.put_sandbox(&entry)?;
             if entry.enabled {
@@ -118,32 +123,48 @@ impl Sandbox {
         let old = self.global_read().clone();
         let mut new = old.clone();
         for (item, mode) in changes {
-            new.set(*item, Some(*mode))?;
+            new.set(*item, Some(mode.clone()))?;
         }
-        if new == old {
+        let renew_clipboard = changes.get(&Item::Clipboard) == Some(&Mode::Ask);
+        if new == old && !renew_clipboard {
             return Ok(self.global_items());
         }
-        let pairs: Vec<(&str, &str)> = new
+        if matches!(new.mode(Item::Contacts), Mode::SelectedContacts(_))
+            && !matches!(old.mode(Item::Contacts), Mode::SelectedContacts(_))
+        {
+            super::contacts::require_capacity(writer, packages, &new, None)?;
+        }
+        let modes: Vec<_> = new
             .iter()
-            .map(|(item, mode)| (item.name(), items::mode_name(mode)))
+            .map(|(item, mode)| (item.name(), mode.to_string()))
+            .collect();
+        let pairs: Vec<_> = modes
+            .iter()
+            .map(|(name, mode)| (*name, mode.as_str()))
             .collect();
         let mut uids: Vec<u32> = self.snapshot_read().keys().copied().collect();
         uids.sort_unstable();
         *write(&self.global) = new.clone();
 
         let mut changed = Vec::new();
-        for effect in &mut self.effects {
-            effect.begin_updates();
-        }
+        self.begin_global_updates(packages, &old, &new);
         let result = self
-            .update_global_entries(writer, packages, uids, &old, &new, &mut changed)
+            .update_global_entries(
+                writer,
+                packages,
+                uids,
+                &old,
+                &new,
+                renew_clipboard,
+                &mut changed,
+            )
             .and_then(|()| self.publish_global_updates())
             .and_then(|()| {
                 let entries: Vec<_> = changed.iter().map(|update| &update.entry).collect();
                 writer.commit_sandbox(&entries, Some(&pairs))
             });
         if let Err(error) = result {
-            self.reverse_global_updates(old, changed);
+            self.reverse_global_updates(packages, &new, old, changed);
             return Err(error.context("the global settings are as they were"));
         }
         for effect in &mut self.effects {
@@ -157,6 +178,18 @@ impl Sandbox {
         Ok(self.global_items())
     }
 
+    fn begin_global_updates(&mut self, packages: &Packages, before: &Settings, after: &Settings) {
+        let change = GlobalUpdate {
+            entries: &self.snapshot(),
+            packages,
+            before,
+            after,
+        };
+        for effect in &mut self.effects {
+            effect.begin_updates(&change);
+        }
+    }
+
     fn publish_global_updates(&mut self) -> anyhow::Result<()> {
         for effect in &mut self.effects {
             effect.publish_updates().with_context(|| effect.name())?;
@@ -164,13 +197,19 @@ impl Sandbox {
         Ok(())
     }
 
-    fn reverse_global_updates(&mut self, old: Settings, changed: Vec<AppliedUpdate>) {
-        *write(&self.global) = old;
+    fn reverse_global_updates(
+        &mut self,
+        packages: &Packages,
+        new: &Settings,
+        old: Settings,
+        changed: Vec<AppliedUpdate>,
+    ) {
+        *write(&self.global) = old.clone();
         for effect in &mut self.effects {
             // Discard entries staged by an app whose update failed partway.
             effect.end_updates();
-            effect.begin_updates();
         }
+        self.begin_global_updates(packages, new, &old);
         for AppliedUpdate {
             mut entry,
             sharing,
@@ -191,6 +230,7 @@ impl Sandbox {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn update_global_entries(
         &mut self,
         writer: &SandboxStore,
@@ -198,6 +238,7 @@ impl Sandbox {
         uids: Vec<u32>,
         old: &Settings,
         new: &Settings,
+        renew_clipboard: bool,
         changed: &mut Vec<AppliedUpdate>,
     ) -> anyhow::Result<()> {
         // Each app may wait for the app ops helper, on the loop that also
@@ -208,13 +249,15 @@ impl Sandbox {
             let Some(mut entry) = self.snapshot_read().get(&uid).cloned() else {
                 continue;
             };
-            let (before, after) = (items_of(&entry, old), items_of(&entry, new));
+            let before = items_of(&entry, old);
+            let sharing = packages.for_uid(uid).to_vec();
+            sync_inherited_clipboard_key(&mut entry, &sharing, new, renew_clipboard)?;
+            let after = items_of(&entry, new);
             if before == after {
                 continue;
             }
             anyhow::ensure!(std::time::Instant::now() <= until, "taking too long");
 
-            let sharing = packages.for_uid(uid).to_vec();
             self.stage_and_apply(
                 writer,
                 &mut entry,
@@ -232,6 +275,63 @@ impl Sandbox {
         }
         Ok(())
     }
+}
+
+fn apply_configure_changes(
+    current_settings: &str,
+    uid: u32,
+    packages: &[String],
+    global: &Settings,
+    changes: &BTreeMap<Item, Option<Mode>>,
+) -> anyhow::Result<Settings> {
+    let mut own = Settings::parse(current_settings);
+    for (item, mode) in changes {
+        if matches!(mode, Some(Mode::SelectedContacts(_))) {
+            anyhow::ensure!(
+                super::contacts::eligible(uid, packages),
+                "selecting contacts requires one app on the primary user"
+            );
+        }
+        if *mode == Some(Mode::Ask) {
+            anyhow::ensure!(
+                super::contacts::eligible(uid, packages),
+                "asking requires one app on the primary user"
+            );
+        }
+        own.set(*item, mode.clone())?;
+        if *item == Item::Clipboard {
+            if own.over(global).mode(Item::Clipboard) == Mode::Ask
+                && super::contacts::eligible(uid, packages)
+            {
+                own.renew_clipboard_key()?;
+            } else {
+                own.clear_clipboard_key();
+            }
+        }
+    }
+    Ok(own)
+}
+
+pub(super) fn sync_inherited_clipboard_key(
+    entry: &mut Entry,
+    sharing: &[String],
+    global: &Settings,
+    renew: bool,
+) -> anyhow::Result<()> {
+    let mut own = Settings::parse(&entry.settings);
+    if own.get(Item::Clipboard).is_some() {
+        return Ok(());
+    }
+    if global.mode(Item::Clipboard) == Mode::Ask && super::contacts::eligible(entry.uid, sharing) {
+        if renew || own.clipboard_key().is_none() {
+            own.renew_clipboard_key()?;
+            entry.settings = own.to_text();
+        }
+    } else if own.clipboard_key().is_some() {
+        own.clear_clipboard_key();
+        entry.settings = own.to_text();
+    }
+    Ok(())
 }
 
 #[cfg(test)]

@@ -16,6 +16,7 @@
 
 package li.mercury.bigbrother.feature.appdetail.impl
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.assisted.Assisted
@@ -47,6 +48,7 @@ import li.mercury.bigbrother.core.model.ScreenSession
 import li.mercury.bigbrother.core.model.SensorSession
 import li.mercury.bigbrother.core.model.TimeRange
 
+@Immutable
 data class RecordUiState(
     val appInfo: AppInfo? = null,
     /** The records of the kind shown; null until loaded, or if there are none any more. */
@@ -55,6 +57,10 @@ data class RecordUiState(
     val details: List<RecordDetail> = emptyList(),
     /** The accesses in runs, most recent first; null until loaded. */
     val runs: List<AccessRun>? = null,
+    /** Index into [runs] matching the originating timeline observation, if any. */
+    val highlightedRunIndex: Int? = null,
+    /** Exact (or nearest) access second within the highlighted run, if any. */
+    val highlightedTimestamp: Long? = null,
     /** Only the most recent accesses, or those of some of the paths, were loaded. */
     val partialHistory: Boolean = false,
     /** Why the history could not be loaded, when the records could. */
@@ -71,6 +77,11 @@ data class RecordUiState(
     val screenSessions: List<ScreenSession>? = null,
     val screenSessionsFailure: LoadFailure? = null,
     val loaded: Boolean = false,
+    /** The access scan hit its page limit before reaching every older record. */
+    val truncated: Boolean = false,
+    val range: TimeRange = TimeRange.DAY,
+    /** Opened from a focused chart period while showing the full [range] record. */
+    val fromFocusedPeriod: Boolean = false,
     val failure: LoadFailure? = null,
 )
 
@@ -84,8 +95,11 @@ class RecordViewModel @AssistedInject constructor(
     @Assisted private val range: TimeRange,
     @Assisted("topic") private val topic: String,
     @Assisted("source") private val source: String,
+    @Assisted private val fromFocusedPeriod: Boolean = false,
+    @Assisted("targetTimestamp") private val targetTimestamp: Long? = null,
+    @Assisted("targetEndTimestamp") private val targetEndTimestamp: Long? = null,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(RecordUiState())
+    private val _uiState = MutableStateFlow(RecordUiState(range = range, fromFocusedPeriod = fromFocusedPeriod))
     private val refreshes = MutableStateFlow(0L)
     private var completed: Long? = null
 
@@ -109,25 +123,43 @@ class RecordViewModel @AssistedInject constructor(
         _uiState.update { it.copy(failure = null, historyFailure = null, sensorSessionsFailure = null, screenSessionsFailure = null) }
         if (packageName.isNotEmpty()) {
             launch {
-                val info = appInfoRepository.getAppInfo(packageName)
-                ensureActive()
-                _uiState.update { it.copy(appInfo = info) }
+                try {
+                    val info = appInfoRepository.getAppInfo(packageName)
+                    ensureActive()
+                    _uiState.update { it.copy(appInfo = info) }
+                } catch (_: RecordsException) {
+                    // Keep the package name visible and retry on the next load.
+                }
             }
         }
         try {
-            val accesses = accessRepository.getAccesses(uid, null, range, MAX_ACCESSES, 0, forceRefresh)
-            val (group, details) = withContext(defaultDispatcher) {
-                val group = groupByCategory(accesses).values.asSequence().flatten()
-                    .firstOrNull { it.topic == topic && it.source.name == source }
-                group to group?.let(::sheetDetails).orEmpty()
+            // Paginate past MAX_ACCESSES until the target topic (and originating timestamp, if any) is reached.
+            val collected = ArrayList<li.mercury.bigbrother.core.model.Access>()
+            var group: TopicGroup? = null
+            var offset = 0
+            var truncated = false
+            for (page in 0 until MAX_DRILLDOWN_PAGES) {
+                val batch = accessRepository.getAccesses(uid, null, range, MAX_ACCESSES, offset, forceRefresh && page == 0)
+                collected.addAll(batch)
+                group = withContext(defaultDispatcher) {
+                    groupByCategory(collected).values.asSequence().flatten()
+                        .firstOrNull { it.topic == topic && it.source.name == source }
+                }
+                truncated = batch.size == MAX_ACCESSES
+                // Use strict `<` so records sharing [targetTimestamp] across a page boundary are included.
+                val oldestInBatch = batch.minOfOrNull { it.lastSeen }
+                val reachedTargetTime = targetTimestamp == null || (oldestInBatch != null && oldestInBatch < targetTimestamp)
+                if (!truncated || (group != null && reachedTargetTime)) break
+                offset += MAX_ACCESSES
             }
+            val details = withContext(defaultDispatcher) { group?.let(::sheetDetails).orEmpty() }
             ensureActive()
-            _uiState.update { it.copy(group = group, details = details, loaded = true, failure = null) }
+            _uiState.update { it.copy(group = group, details = details, loaded = true, truncated = truncated, failure = null) }
             if (group != null) {
                 if (group.topic == SENSORS && group.source == RecordSource.APP) loadSensorSessions()
                 // Reading the screen is known from the system's permission records.
                 if (screenSessionKind(group.topic) != null && group.source != RecordSource.ISOLATED) loadScreenSessions()
-                loadHistory(group)
+                loadHistory(group, scanTruncated = truncated)
             }
         } catch (e: RecordsException) {
             ensureActive()
@@ -140,7 +172,7 @@ class RecordViewModel @AssistedInject constructor(
      * many paths (an app looking up hundreds of other apps); the most recent
      * ones are enough to show when it happened.
      */
-    private suspend fun loadHistory(group: TopicGroup) {
+    private suspend fun loadHistory(group: TopicGroup, scanTruncated: Boolean) {
         val paths = withContext(defaultDispatcher) {
             group.accesses.sortedByDescending { it.lastSeen }.map { it.path }.distinct()
         }
@@ -152,9 +184,19 @@ class RecordViewModel @AssistedInject constructor(
             }
             val history = accessRepository.getHistory(uid, paths.take(MAX_HISTORY_PATHS), range, isolated)
             val runs = withContext(defaultDispatcher) { accessRuns(history.take(MAX_PERIODS), group.fromPermissions) }
+            val observation = targetTimestamp?.let {
+                findHighlightedObservation(runs, targetStart = it, targetEnd = targetEndTimestamp ?: it)
+            }
             currentCoroutineContext().ensureActive()
-            val partial = paths.size > MAX_HISTORY_PATHS || history.size > MAX_PERIODS
-            _uiState.update { it.copy(runs = runs, partialHistory = partial) }
+            val partial = scanTruncated || paths.size > MAX_HISTORY_PATHS || history.size > MAX_PERIODS
+            _uiState.update {
+                it.copy(
+                    runs = runs,
+                    highlightedRunIndex = observation?.runIndex,
+                    highlightedTimestamp = observation?.time,
+                    partialHistory = partial,
+                )
+            }
         } catch (e: RecordsException) {
             currentCoroutineContext().ensureActive()
             _uiState.update { it.copy(historyFailure = e.toLoadFailure()) }
@@ -191,6 +233,9 @@ class RecordViewModel @AssistedInject constructor(
             range: TimeRange,
             @Assisted("topic") topic: String,
             @Assisted("source") source: String,
+            fromFocusedPeriod: Boolean = false,
+            @Assisted("targetTimestamp") targetTimestamp: Long? = null,
+            @Assisted("targetEndTimestamp") targetEndTimestamp: Long? = null,
         ): RecordViewModel
     }
 
@@ -198,5 +243,6 @@ class RecordViewModel @AssistedInject constructor(
         const val SENSORS = "sensors"
         const val MAX_HISTORY_PATHS = 20
         const val MAX_PERIODS = 300
+        const val MAX_DRILLDOWN_PAGES = 10
     }
 }

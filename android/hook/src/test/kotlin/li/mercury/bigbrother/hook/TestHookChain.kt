@@ -21,6 +21,7 @@ import java.lang.reflect.Executable
 
 internal class TestHookChain(
     private val arguments: List<Any?> = emptyList(),
+    private val receiver: Any? = null,
     private val original: () -> Any?,
 ) : XposedInterface.Chain {
     var originalCalls = 0
@@ -29,7 +30,7 @@ internal class TestHookChain(
         private set
 
     override fun getExecutable(): Executable = error("no executable in test")
-    override fun getThisObject(): Any? = null
+    override fun getThisObject(): Any? = receiver
     override fun getArgs(): List<Any?> {
         argumentReads++
         return arguments
@@ -42,7 +43,8 @@ internal class TestHookChain(
         return original()
     }
 
-    override fun proceed(args: Array<out Any?>): Any? = error("unexpected proceed with args")
+    var substituted: (Array<out Any?>) -> Any? = { error("unexpected proceed with args") }
+    override fun proceed(args: Array<out Any?>): Any? = substituted(args)
     override fun proceedWith(thisObject: Any): Any? = error("unexpected proceed with receiver")
     override fun proceedWith(thisObject: Any, args: Array<out Any?>): Any? = error("unexpected proceed with args and receiver")
 }

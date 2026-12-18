@@ -26,7 +26,7 @@
     <string name="jail_empty_device_title">设备与应用</string>
     <string name="jail_empty_device">使用虚拟 Android ID，仅可见系统应用</string>
     <string name="jail_hook_missing_title">设备标识符和应用列表未隐藏</string>
-    <string name="jail_hook_missing">在 LSPosed 中为 Big Brother 启用系统框架作用域，然后重启设备。</string>
+    <string name="jail_hook_missing">在 LSPosed 或 Vector 中为 Big Brother 启用系统框架作用域，然后重启设备。</string>
     <string name="jail_gate_missing_title">无法隔离存储和处理器信息</string>
     <string name="jail_gate_missing">应用启动时无法启用隔离。</string>
     <string name="jail_appops_missing_title">无法隔离通讯录、位置、相机等</string>
@@ -60,7 +60,6 @@
     <string name="jail_release">解除隔离</string>
     <string name="jail_records">访问记录</string>
     <string name="jail_section_items">隔离项目</string>
-    <string name="jail_items_summary">开启的项目返回空数据、虚拟数据或隔离存储；关闭的项目保持系统行为。</string>
     <string name="jail_reset">全部恢复为全局设置</string>
     <string name="jail_reset_item">恢复为全局设置（%1$s）</string>
     <plurals name="jail_more_items">
@@ -74,7 +73,7 @@
     <string name="jail_choices_hidden">已收起</string>
     <string name="jail_show_choices">显示选项</string>
     <string name="jail_hide_choices">隐藏选项</string>
-    <string name="jail_not_in_effect_hook">未生效：请在 LSPosed 中启用系统框架并重启</string>
+    <string name="jail_not_in_effect_hook">未生效：请在 LSPosed 或 Vector 中启用系统框架并重启</string>
     <string name="jail_hook_unavailable">系统框架限制不可用</string>
     <string name="jail_hook_incompatible">当前 Android 版本不支持此限制</string>
     <string name="jail_hook_degraded">限制已停止生效，请重启设备。</string>
@@ -91,16 +90,15 @@
 
     <string name="jail_settings_subtitle">适用于未单独设置的已隔离应用</string>
     <string name="jail_auto_isolate">自动隔离新安装的应用</string>
-    <string name="jail_auto_isolate_summary">对之后安装的应用使用以下设置</string>
     <string name="jail_section_newly_isolated">最近自动隔离</string>
     <string name="jail_auto_isolated_age">自动隔离 · %1$s</string>
     <string name="jail_summary_auto_isolate">自动隔离已开启</string>
     <string name="jail_preset_title">默认策略</string>
     <string name="jail_preset_strict">严格隔离</string>
-    <string name="jail_preset_balanced_summary">将相机、麦克风和位置设为仅在使用期间允许，媒体设为仅选定照片和视频，其余项目设为隔离；禁止联网保持不变。</string>
-    <string name="jail_preset_balanced_summary_legacy">将相机、麦克风和位置设为仅在使用期间允许，其余项目设为隔离；禁止联网保持不变。</string>
-    <string name="jail_preset_strict_summary">将下方所有隔离项目设为最严格默认值；禁止联网保持不变。</string>
-    <string name="jail_preset_custom_summary">当前为自定义组合；选择预设可一键重置下方隔离项。</string>
+    <string name="jail_preset_balanced_summary">相机、麦克风和位置仅在使用期间允许，媒体仅限选定项，其余隔离。</string>
+    <string name="jail_preset_balanced_summary_legacy">相机、麦克风和位置仅在使用期间允许，其余项目隔离。</string>
+    <string name="jail_preset_strict_summary">隔离下方所有项目，禁止联网保持不变。</string>
+    <string name="jail_preset_custom_summary">自定义设置。</string>
     <string name="jail_section_status">状态</string>
     <string name="jail_status_title">组件状态</string>
     <string name="jail_status_ok">存储隔离、系统框架钩子与网络过滤已生效</string>
@@ -131,17 +129,60 @@
     <string name="jail_cancel">取消</string>
 
     <string name="jail_item_storage_on">隔离存储</string>
-    <string name="jail_item_storage_on_detail">使用独立的隔离存储，应用保存的文件留存其中；真实的照片、下载和文档不可见，通过系统文件选择器为其选择的文件仅限本次使用。</string>
+    <string name="jail_item_storage_on_detail">使用独立的隔离存储，真实文件不可见；系统选择器选中的文件仍可读。</string>
     <string name="jail_item_cpu_info_on">隐藏芯片型号</string>
     <string name="jail_item_cpu_info_on_detail">保留核心数和指令集特性，去除芯片型号等标识。</string>
     <string name="jail_item_contacts_on">空列表</string>
-    <string name="jail_item_contacts_on_detail">显示为已授权，通讯录查询返回空结果。</string>
+    <string name="jail_item_contacts_on_detail">应用查询通讯录时会得到空列表。</string>
+    <string name="jail_contacts_selected">仅限所选联系人</string>
+    <string name="jail_contacts_detail">应用只能读取勾选的姓名、电话号码和邮箱地址。</string>
+    <string name="jail_contacts_inactive">通讯录筛选未生效，访问范围由 Android 权限决定。</string>
+    <string name="jail_contacts_unknown">无法确认通讯录筛选是否生效。</string>
+    <string name="jail_contacts_enable">在 Vector 或 LSPosed 中为 Big Brother 勾选「联系人存储」，然后重启设备。</string>
+    <string name="jail_contacts_restart">已勾选「联系人存储」。请重启设备以加载模块。</string>
+    <string name="jail_contacts_check_scope">请在 Vector 或 LSPosed 中检查 Big Brother 的「联系人存储」作用域。</string>
+    <string name="jail_contacts_primary">仅主用户可为自己的应用选择联系人。</string>
+    <string name="jail_contacts_manage_global">管理全局名单</string>
+    <string name="jail_contacts_customize">单独设置</string>
+    <string name="jail_contacts_manage">管理联系人</string>
+    <string name="jail_contacts_preview">预览</string>
+    <string name="jail_contacts_edit">编辑</string>
+    <string name="jail_contacts_replace">清空已选联系人？</string>
+    <string name="jail_contacts_preset">跟随全局设置的应用将看到空列表，单独设置的名单不变。</string>
+    <string name="jail_contacts_title">选择联系人</string>
+    <string name="jail_contacts_search">搜索联系人</string>
+    <string name="jail_contacts_clear">清空已选</string>
+    <string name="jail_contacts_clear_question">清空所有已选信息？</string>
+    <string name="jail_contacts_remove">移除失效项</string>
+    <string name="jail_contacts_empty">没有符合条件的联系人</string>
+    <string name="jail_contacts_limit">%1$d / %2$d 项信息</string>
+    <string name="jail_contacts_progress">已选 %1$d / %2$d 项</string>
+    <string name="jail_contacts_expand">展开联系人信息</string>
+    <string name="jail_contacts_collapse">收起联系人信息</string>
+    <string name="jail_contacts_name">姓名</string>
+    <string name="jail_contacts_phone">电话号码</string>
+    <string name="jail_contacts_email">邮箱地址</string>
+    <string name="jail_contacts_none">未选择任何联系人信息。</string>
+    <string name="jail_contacts_preview_detail">所选信息仅供读取。应用仍需获得 Android 的通讯录权限。</string>
+    <plurals name="jail_contacts_summary">
+        <item quantity="other">已选 %1$d 项信息 · 只读</item>
+    </plurals>
+    <plurals name="jail_contacts_count">
+        <item quantity="other">已选 %1$d 人</item>
+    </plurals>
+    <plurals name="jail_contacts_missing">
+        <item quantity="other">%1$d 项信息已更改或删除，应用无法读取这些信息。</item>
+    </plurals>
+    <string name="jail_replace_both">清空已选联系人和可见应用？</string>
     <string name="jail_item_messages_on">空列表</string>
     <string name="jail_item_messages_on_detail">显示为已授权，短信和通话记录查询返回空结果。</string>
     <string name="jail_item_calendar_on">空日历</string>
     <string name="jail_item_calendar_on_detail">显示为已授权，日历查询返回空结果。</string>
-    <string name="jail_item_clipboard_accounts_on">空</string>
-    <string name="jail_item_clipboard_accounts_on_detail">剪贴板和账户列表均为空。</string>
+    <string name="jail_item_clipboard_on">空</string>
+    <string name="jail_item_clipboard_on_detail">应用读到的剪贴板为空。</string>
+    <string name="jail_item_accounts_on_detail">应用读到的账户列表为空。</string>
+    <string name="jail_mode_ask">每次询问</string>
+    <string name="jail_ask_unavailable">询问未生效，按系统规则处理。</string>
     <string name="jail_item_location_on">不提供位置</string>
     <string name="jail_item_location_on_detail">显示为已授权，无法获取位置。</string>
     <string name="jail_item_camera_on">无法使用</string>
@@ -152,8 +193,29 @@
     <string name="jail_item_body_sensors_on_detail">无法获取心率、步数和运动状态。</string>
     <string name="jail_item_device_ids_on">虚拟 ID</string>
     <string name="jail_item_device_ids_on_detail">每个应用使用固定的虚拟 Android ID；广告 ID、电话号码和设备状态不可读取。</string>
-    <string name="jail_item_installed_apps_on">仅系统应用</string>
+    <string name="jail_item_installed_apps_on">仅系统应用和自身</string>
     <string name="jail_item_installed_apps_on_detail">已安装应用列表仅包含系统应用及其自身；使用情况不可读取。</string>
+    <string name="jail_visible_count">系统应用和自身 +\u00A0%1$d 个</string>
+    <string name="jail_visible_unavailable_hook">所选应用仍不可见，仅保留系统应用和自身。</string>
+    <string name="jail_visible_detail">只能查看 Android 原本允许查看的应用，仍无法读取应用使用统计。</string>
+    <string name="jail_visible_off">由 Android 决定</string>
+    <string name="jail_visible_off_detail">开启隔离后可选择可见应用。</string>
+    <string name="jail_visible_extra">额外可见 %1$d 个应用</string>
+    <string name="jail_visible_reset">恢复为全局设置</string>
+    <string name="jail_visible_inherited">跟随全局设置</string>
+    <string name="jail_visible_global">跟随全局设置的应用可额外查看</string>
+    <string name="jail_visible_caller">允许「%1$s」额外查看</string>
+    <string name="jail_visible_customize">单独设置可见应用</string>
+    <string name="jail_visible_choose">选择可见应用</string>
+    <string name="jail_visible_edit">管理可见应用</string>
+    <string name="jail_visible_picker">可见应用</string>
+    <string name="jail_visible_save">保存</string>
+    <string name="jail_visible_selected">已选 (%1$d)</string>
+    <string name="jail_visible_empty">没有匹配的应用</string>
+    <string name="jail_visible_unavailable">当前用户下不可用或已隐藏</string>
+    <string name="jail_visible_invalid">所选应用无效或过多，请移除部分应用。</string>
+    <string name="jail_visible_discard">放弃更改？</string>
+    <string name="jail_visible_replace">要清除当前的可见应用名单吗？</string>
     <string name="jail_item_nearby_devices_on">无设备</string>
     <string name="jail_item_nearby_devices_on_detail">蓝牙和 Wi‑Fi 扫描结果为空。</string>
     <string name="jail_item_notification_content_on">无法读取</string>
@@ -277,10 +339,10 @@
         <item quantity="other">另有 %1$d 个</item>
     </plurals>
     <string name="jail_net_shared">此域名的地址也用于 %1$s，阻止后同样无法连接。</string>
-    <string name="jail_net_own_resolver">应用自行解析域名的连接不受影响，这类连接列在「IP 地址」下，可单独阻止。</string>
+    <string name="jail_net_own_resolver">应用自行解析域名的连接不受影响，可在「IP 地址」中阻止。</string>
 
     <string name="jail_net_add_title">阻止域名或地址</string>
-    <string name="jail_net_add_label">域名、IP 地址或地址:端口</string>
+    <string name="jail_net_add_label">域名或 IP 地址</string>
     <string name="jail_net_add_supporting">域名包含其子域名。</string>
     <string name="jail_net_add_invalid">不是有效的域名或 IP 地址</string>
 
@@ -349,5 +411,31 @@
     </plurals>
     <plurals name="jail_storage_released_apps">
         <item quantity="other">%1$d 个应用</item>
+    </plurals>
+    <string name="jail_add_files">添加文件</string>
+    <string name="jail_import_to">复制到 %1$s（%2$s）？</string>
+    <string name="jail_import_notice">应用可以保留或分享副本。文件会复制到隔离存储根目录，不会覆盖同名文件。</string>
+    <string name="jail_import_name">文件名</string>
+    <string name="jail_import_invalid">请输入有效文件名，每个文件不能超过 2 GiB。</string>
+    <string name="jail_import_copy">复制</string>
+    <string name="jail_import_cancel">取消</string>
+    <string name="jail_import_busy">正在复制文件</string>
+    <string name="jail_import_outcome">文件导入结果</string>
+    <string name="jail_import_copied">已复制</string>
+    <string name="jail_import_exists">同名文件已存在</string>
+    <string name="jail_import_uncertain">请检查文件列表</string>
+    <string name="jail_import_done">完成</string>
+    <string name="jail_mode_ask_detail">读写剪贴板前弹窗询问，超时未响应则拒绝。</string>
+    <string name="jail_clipboard_timed_allow">临时允许</string>
+    <string name="jail_clipboard_timed_deny">临时拒绝</string>
+    <string name="jail_clipboard_always_allow">始终允许</string>
+    <string name="jail_clipboard_always_deny">始终拒绝</string>
+    <string name="jail_clipboard_read_status">读取：%1$s</string>
+    <string name="jail_clipboard_write_status">写入：%1$s</string>
+    <string name="jail_clipboard_saved_title">已记住的选择</string>
+    <string name="jail_clipboard_clear_all">全部清除</string>
+    <string name="jail_clipboard_clear_choice">清除已记住的选择</string>
+    <plurals name="jail_clipboard_saved_count">
+        <item quantity="other">已记住 %1$d 项</item>
     </plurals>
 </resources>

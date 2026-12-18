@@ -189,4 +189,78 @@
     <string name="duration_days_hours">%1$d 天 %2$d 小时</string>
     <string name="expanded">已展开</string>
     <string name="collapsed">已收起</string>
+
+    <string name="app_detail_mode_timeline">时间线</string>
+    <string name="app_detail_mode_categories">按分类</string>
+    <string name="range_short_hour">1小时</string>
+    <string name="range_short_day">24小时</string>
+    <string name="range_short_week">7天</string>
+    <string name="range_short_all">全部</string>
+
+    <string name="timeline_today">今天</string>
+    <string name="timeline_yesterday">昨天</string>
+    <string name="timeline_hourly_summary">该小时汇总</string>
+    <string name="timeline_focused_empty">该时段没有记录</string>
+    <string name="timeline_chart_hourly">每小时活动分布</string>
+    <string name="timeline_chart_daily">每日活动分布</string>
+    <string name="timeline_chart_activity">活动分布</string>
+    <string name="timeline_chart_allowed">允许</string>
+    <string name="timeline_chart_denied">被拒</string>
+    <string name="timeline_chart_allowed_count">%1$s 允许</string>
+    <string name="timeline_chart_denied_count">%1$s 被拒</string>
+    <string name="timeline_chart_previous_period">上一时段</string>
+    <string name="timeline_chart_next_period">下一时段</string>
+    <string name="timeline_chart_only">仅看 %s</string>
+    <string name="timeline_chart_view_all">查看全部</string>
+    <string name="timeline_chart_now">现在</string>
+    <string name="timeline_chart_choose_period">选择时段</string>
+    <string name="timeline_chart_all_periods">全部时段</string>
+    <string name="timeline_chart_period_counts">允许 %1$s 次，被拒 %2$s 次</string>
+    <string name="timeline_files_read_title">读取文件</string>
+    <string name="timeline_files_opened_title">打开文件</string>
+    <string name="timeline_files_looked_title">查找文件</string>
+    <string name="timeline_files_access_title">文件访问</string>
+    <string name="timeline_files_looked_section">仅查找</string>
+    <string name="detail_app_not_installed">未安装</string>
+    <string name="detail_phone_imei">IMEI</string>
+    <string name="detail_phone_meid">MEID</string>
+    <string name="detail_phone_device_id">设备标识</string>
+    <string name="detail_phone_imsi">用户识别码（IMSI）</string>
+    <string name="detail_phone_sim_serial">SIM 卡序列号</string>
+    <string name="detail_phone_number">本机号码</string>
+    <string name="detail_wifi_scan">附近 Wi-Fi 扫描结果</string>
+    <string name="detail_wifi_connection">当前连接的 Wi-Fi</string>
+    <string name="detail_wifi_saved">已保存的 Wi-Fi 网络</string>
+    <string name="detail_location_cell">基站信息</string>
+    <string name="detail_location_gps">GPS 定位</string>
+    <string name="detail_location_precise">精确位置</string>
+    <string name="detail_location_approximate">大致位置</string>
+    <string name="detail_apps_all_list">已安装应用列表</string>
+    <string name="detail_apps_by_permission">按权限查询应用</string>
+    <string name="detail_collection_sms_inbox">短信收件箱</string>
+    <string name="detail_collection_sms_sent">已发短信</string>
+    <string name="detail_collection_sms_draft">短信草稿</string>
+    <string name="detail_collection_conversations">短信会话</string>
+    <string name="detail_collection_sim_contacts">SIM 卡通讯录</string>
+    <string name="detail_collection_phone_numbers">电话号码</string>
+    <string name="detail_collection_profile">机主名片</string>
+    <string name="detail_collection_calendar_events">日程事件</string>
+    <string name="detail_collection_calendars">日历列表</string>
+    <string name="timeline_partly_denied">%1$s（%2$s 次被拒）</string>
+    <string name="timeline_action_times">%1$s %2$s 次</string>
+    <plurals name="timeline_hour_count">
+        <item quantity="other">%d 条活动</item>
+    </plurals>
+    <plurals name="timeline_paths_looked">
+        <item quantity="other">查找了 %d 个路径</item>
+    </plurals>
+    <plurals name="timeline_queried_times">
+        <item quantity="other">查询 %d 次</item>
+    </plurals>
+    <plurals name="timeline_returned_entries">
+        <item quantity="other">单次最多返回 %d 条</item>
+    </plurals>
+    <plurals name="timeline_media_opened">
+        <item quantity="other">打开 %d 个文件</item>
+    </plurals>
 </resources>

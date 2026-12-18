@@ -41,6 +41,8 @@ internal class SandboxList(
         /** The permissions withheld from each uid of [entries]. */
         val withheldByUid: Map<Int, Set<String>> get() = entries.mapValues { it.value.withheldPermissions }
 
+        fun clipboard(uid: Int): ClipboardPolicy? = if (readable) entries[uid]?.clipboard else null
+
         fun withholds(uid: Int, permission: String): Boolean = entries[uid]?.withheldPermissions?.contains(permission) == true
 
         /** The permissions withheld from [uid]. */
@@ -53,7 +55,9 @@ internal class SandboxList(
 
     fun androidIdOf(uid: Int): String? = snapshot.entries[uid]?.takeIf { it.ownAndroidId }?.androidId
     fun withholdsAdIdFrom(uid: Int): Boolean = snapshot.entries[uid]?.ownAndroidId == true
-    fun hidesAppsFrom(uid: Int): Boolean = snapshot.entries[uid]?.hidesApps == true
+
+    /** Null leaves Android in charge. An empty set still hides every other user app. */
+    fun visibleExceptions(uid: Int): Set<String>? = snapshot.entries[uid]?.takeIf { it.hidesApps }?.visiblePackages
     fun isolatesStorageOf(uid: Int): Boolean = snapshot.entries[uid]?.isolatesStorage == true
 
     /** Runs on the worker so a slow read never interrupts enforcement. */

@@ -75,6 +75,7 @@
     <string name="topic_enabled_services_title">已启用的输入法与无障碍服务</string>
     <string name="topic_sensors_title">传感器</string>
     <string name="topic_android_id_title">Android ID</string>
+    <string name="topic_drm_id_title">DRM 设备 ID</string>
     <string name="topic_device_name_title">设备名称</string>
     <string name="topic_camera_title">相机</string>
     <string name="topic_microphone_title">麦克风</string>
@@ -222,7 +223,8 @@
     <string name="jail_item_contacts">通讯录</string>
     <string name="jail_item_messages">短信和通话记录</string>
     <string name="jail_item_calendar">日历</string>
-    <string name="jail_item_clipboard_accounts">剪贴板和账户</string>
+    <string name="jail_item_clipboard">剪贴板</string>
+    <string name="jail_item_accounts">账户</string>
     <string name="jail_item_location">位置信息</string>
     <string name="jail_item_camera">相机</string>
     <string name="jail_item_microphone">麦克风</string>
@@ -243,4 +245,9 @@
     <string name="jail_mode_selected_photos">仅选定照片和视频</string>
     <string name="jail_summary_no_network">禁止联网</string>
     <string name="jail_summary_recording">正在记录连接</string>
+    <string name="scopes_missing">还有 %1$d 项作用域未勾选</string>
+    <string name="scopes_restart">需要重启设备</string>
+    <string name="scopes_unknown">无法确认作用域</string>
+    <string name="scopes_selected">已勾选全部作用域</string>
+    <string name="scopes_hide">暂不提醒</string>
 </resources>

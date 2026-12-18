@@ -36,8 +36,8 @@
     <string name="jail_empty_device">A virtual Android ID; only system apps are visible</string>
     <!-- Security: Device identity and app visibility protections are unavailable. -->
     <string name="jail_hook_missing_title">Device identifiers and the app list are not hidden</string>
-    <!-- Security: Recovery steps for the missing LSPosed System Framework scope. -->
-    <string name="jail_hook_missing">Enable the System Framework scope for Big Brother in LSPosed, then restart the device.</string>
+    <!-- Security: Recovery steps for the missing LSPosed or Vector System Framework scope. -->
+    <string name="jail_hook_missing">Enable the System Framework scope for Big Brother in LSPosed or Vector, then restart the device.</string>
     <!-- Security: Storage and processor restrictions are unavailable. -->
     <string name="jail_gate_missing_title">Storage and processor information cannot be isolated</string>
     <!-- Security: Startup isolation cannot be applied. -->
@@ -96,7 +96,6 @@
     <!-- Heading for individual kinds of data that Jail can isolate. -->
     <string name="jail_section_items">Isolation</string>
     <!-- Security: Enabled and disabled items give the app different data. -->
-    <string name="jail_items_summary">Items that are on return empty or virtual data, or isolated storage. Items that are off keep the system\'s behaviour.</string>
     <!-- Clears the app’s own setting of every isolation item and of the network so each follows the global settings again. -->
     <string name="jail_reset">Reset all to global settings</string>
     <!-- Security: Clears this item's own setting so it follows the global settings again. %1$s is the global mode it then gets. -->
@@ -119,7 +118,7 @@
     <string name="jail_show_choices">Show choices</string>
     <string name="jail_hide_choices">Hide choices</string>
     <!-- Security: A setting is enabled, but the required framework hook is unavailable. -->
-    <string name="jail_not_in_effect_hook">Not in effect: enable System Framework in LSPosed and restart</string>
+    <string name="jail_not_in_effect_hook">Not in effect: enable System Framework in LSPosed or Vector and restart</string>
     <!-- Security: Isolation that depends on the System Framework hook cannot run. -->
     <string name="jail_hook_unavailable">System Framework restrictions unavailable</string>
     <!-- Security: The framework restrictions cannot run on this Android version. -->
@@ -152,7 +151,6 @@
     <string name="jail_settings_subtitle">For isolated apps without their own setting</string>
     <string name="jail_auto_isolate">Isolate newly installed apps</string>
     <!-- Security: The global choices will apply to future app installs. -->
-    <string name="jail_auto_isolate_summary">Use the settings below for future installs</string>
     <!-- Heading for apps recently added by auto-isolation. -->
     <string name="jail_section_newly_isolated">Newly isolated</string>
     <!-- %1$s: localized relative time such as "5 minutes ago". -->
@@ -164,13 +162,13 @@
     <!-- Strict global isolation preset name. -->
     <string name="jail_preset_strict">Strict</string>
     <!-- Security: Balanced preset summary on Android 14+ with selected photos. -->
-    <string name="jail_preset_balanced_summary">Sets camera, microphone and location to only while in use, media to selected photos and videos, and other items below to isolated. Block network stays as set.</string>
+    <string name="jail_preset_balanced_summary">Camera, mic and location only while in use; selected photos and videos; other items isolated.</string>
     <!-- Security: Balanced preset summary on Android 13 and older without selected photos. -->
-    <string name="jail_preset_balanced_summary_legacy">Sets camera, microphone and location to only while in use, and other items below to isolated. Block network stays as set.</string>
+    <string name="jail_preset_balanced_summary_legacy">Camera, mic and location only while in use; other items isolated.</string>
     <!-- Security: Strict preset summary. -->
-    <string name="jail_preset_strict_summary">Sets every item below to its strictest default. Block network stays as set.</string>
+    <string name="jail_preset_strict_summary">Isolates every item below. Block network stays as set.</string>
     <!-- Shown when individual global settings differ from built-in presets. -->
-    <string name="jail_preset_custom_summary">Custom selection. Pick a preset to reset all items below.</string>
+    <string name="jail_preset_custom_summary">Custom selection.</string>
     <!-- Heading for the current state of the Jail components. -->
     <string name="jail_section_status">Status</string>
     <!-- The row opens details for the components that enforce Jail settings. -->
@@ -225,7 +223,7 @@
     <!-- Security: Separate storage is available while the item is on. -->
     <string name="jail_item_storage_on">Isolated storage</string>
     <!-- Security: Distinguish isolated storage from a one-time file picker grant. -->
-    <string name="jail_item_storage_on_detail">A separate, empty storage of its own, where what it saves stays. Real photos, downloads and documents are not visible; a file chosen for it in the system\'s file picker is open to it for that use only.</string>
+    <string name="jail_item_storage_on_detail">Separate storage of its own. Real files are hidden unless chosen in the system picker.</string>
     <!-- Security: Processor identification is limited while the item is on. -->
     <string name="jail_item_cpu_info_on">Chip model hidden</string>
     <!-- Security: The app still sees the core count and instruction set. -->
@@ -233,7 +231,50 @@
     <!-- Security: The app receives an empty contact list. -->
     <string name="jail_item_contacts_on">Empty list</string>
     <!-- Security: An apparently granted permission still returns no contacts. -->
-    <string name="jail_item_contacts_on_detail">Shown as granted; contact queries return nothing.</string>
+    <string name="jail_item_contacts_on_detail">Contact queries return an empty list.</string>
+    <string name="jail_contacts_selected">Selected contacts only</string>
+    <string name="jail_contacts_detail">Apps can only read the names, phone numbers and email addresses you select.</string>
+    <string name="jail_contacts_inactive">Contact filtering is off. Android permissions apply.</string>
+    <string name="jail_contacts_unknown">Couldn’t verify contact filtering.</string>
+    <string name="jail_contacts_enable">In Vector or LSPosed, enable Contacts Storage for Big Brother, then restart the device.</string>
+    <string name="jail_contacts_restart">Contacts Storage is selected. Restart the device to load the module.</string>
+    <string name="jail_contacts_check_scope">Check the Contacts Storage scope for Big Brother in Vector or LSPosed.</string>
+    <string name="jail_contacts_primary">Contact selection is available only for the primary user and their apps.</string>
+    <string name="jail_contacts_manage_global">Manage global list</string>
+    <string name="jail_contacts_customize">Customize for this app</string>
+    <string name="jail_contacts_manage">Manage contacts</string>
+    <string name="jail_contacts_preview">Preview</string>
+    <string name="jail_contacts_edit">Edit</string>
+    <string name="jail_contacts_replace">Clear the contact selection?</string>
+    <string name="jail_contacts_preset">Apps that follow the global setting will see an empty contact list. Other apps keep their own lists.</string>
+    <string name="jail_contacts_title">Choose contacts</string>
+    <string name="jail_contacts_search">Search contacts</string>
+    <string name="jail_contacts_clear">Clear</string>
+    <string name="jail_contacts_clear_question">Clear all selected fields?</string>
+    <string name="jail_contacts_remove">Remove unavailable fields</string>
+    <string name="jail_contacts_empty">No matching contacts</string>
+    <string name="jail_contacts_limit">Fields (%1$d/%2$d)</string>
+    <string name="jail_contacts_progress">Selected (%1$d/%2$d)</string>
+    <string name="jail_contacts_expand">Show contact details</string>
+    <string name="jail_contacts_collapse">Hide contact details</string>
+    <string name="jail_contacts_name">Name</string>
+    <string name="jail_contacts_phone">Phone number</string>
+    <string name="jail_contacts_email">Email address</string>
+    <string name="jail_contacts_none">No contact details selected.</string>
+    <string name="jail_contacts_preview_detail">Selected details are read-only. Apps still need Android’s Contacts permission.</string>
+    <plurals name="jail_contacts_summary">
+        <item quantity="one">%1$d field selected · Read only</item>
+        <item quantity="other">%1$d fields selected · Read only</item>
+    </plurals>
+    <plurals name="jail_contacts_count">
+        <item quantity="one">%1$d contact selected</item>
+        <item quantity="other">%1$d contacts selected</item>
+    </plurals>
+    <plurals name="jail_contacts_missing">
+        <item quantity="one">%1$d field changed or was deleted. It won’t be shared.</item>
+        <item quantity="other">%1$d fields changed or were deleted. They won’t be shared.</item>
+    </plurals>
+    <string name="jail_replace_both">Clear the contact and visible app selections?</string>
     <!-- Security: The app receives an empty list of messages and call entries. -->
     <string name="jail_item_messages_on">Empty list</string>
     <!-- Security: An apparently granted permission still returns no messages or call entries. -->
@@ -242,10 +283,12 @@
     <string name="jail_item_calendar_on">Empty calendar</string>
     <!-- Security: An apparently granted permission still returns no calendar data. -->
     <string name="jail_item_calendar_on_detail">Shown as granted; calendar queries return nothing.</string>
-    <!-- Security: Clipboard and account data are withheld. -->
-    <string name="jail_item_clipboard_accounts_on">Empty</string>
-    <!-- Security: The app sees no clipboard content or accounts. -->
-    <string name="jail_item_clipboard_accounts_on_detail">The clipboard and the account list are empty.</string>
+    <!-- Security: The app receives an empty response. -->
+    <string name="jail_item_clipboard_on">Empty</string>
+    <string name="jail_item_clipboard_on_detail">The clipboard appears empty.</string>
+    <string name="jail_item_accounts_on_detail">The account list appears empty.</string>
+    <string name="jail_mode_ask">Ask each time</string>
+    <string name="jail_ask_unavailable">Asking is unavailable. Android rules apply.</string>
     <!-- Security: The app receives no location in this mode. -->
     <string name="jail_item_location_on">No location</string>
     <!-- Security: An apparently granted permission still returns no location. -->
@@ -267,9 +310,30 @@
     <!-- Security: The app receives its own stable substitute for Android ID and loses access to the other listed identifiers. -->
     <string name="jail_item_device_ids_on_detail">A fixed virtual Android ID of its own; the advertising ID, phone number and phone state cannot be read.</string>
     <!-- Security: Visibility of other installed apps is restricted. -->
-    <string name="jail_item_installed_apps_on">System apps only</string>
+    <string name="jail_item_installed_apps_on">Only this app and system apps</string>
     <!-- Security: The list still includes the isolated app itself and system apps. -->
-    <string name="jail_item_installed_apps_on_detail">The installed app list holds only system apps and itself; usage statistics cannot be read.</string>
+    <string name="jail_item_installed_apps_on_detail">Each isolated app can see only itself and system apps. Jail blocks access to usage statistics.</string>
+    <string name="jail_visible_count">This app and system apps + %1$d</string>
+    <string name="jail_visible_unavailable_hook">Exceptions are unavailable. Only this app and system apps remain visible.</string>
+    <string name="jail_visible_detail">Android still limits which apps are visible. Jail blocks access to usage statistics.</string>
+    <string name="jail_visible_off">Android decides</string>
+    <string name="jail_visible_off_detail">Turn on isolation to choose visible apps.</string>
+    <string name="jail_visible_extra">Additional apps selected · %1$d</string>
+    <string name="jail_visible_reset">Reset to global setting</string>
+    <string name="jail_visible_inherited">Follows global settings</string>
+    <string name="jail_visible_global">Apps using global settings can also see</string>
+    <string name="jail_visible_caller">%1$s can also see</string>
+    <string name="jail_visible_customize">Customize visible apps</string>
+    <string name="jail_visible_choose">Choose visible apps</string>
+    <string name="jail_visible_edit">Manage visible apps</string>
+    <string name="jail_visible_picker">Visible apps</string>
+    <string name="jail_visible_save">Save</string>
+    <string name="jail_visible_selected">Selected (%1$d)</string>
+    <string name="jail_visible_empty">No matching apps</string>
+    <string name="jail_visible_unavailable">Unavailable or hidden in this profile</string>
+    <string name="jail_visible_invalid">The list is invalid or too long. Remove some apps and try again.</string>
+    <string name="jail_visible_discard">Discard changes?</string>
+    <string name="jail_visible_replace">Clear the current selection of visible apps?</string>
     <!-- Security: The app finds no nearby devices while this is on. -->
     <string name="jail_item_nearby_devices_on">None found</string>
     <!-- Security: Both Wi-Fi and Bluetooth discovery are affected. -->
@@ -483,12 +547,12 @@
     <!-- Security: %1$s lists other domains affected because they share IP addresses. -->
     <string name="jail_net_shared">Addresses of this domain also serve %1$s, which will be blocked too.</string>
     <!-- Security: A domain rule does not cover connections using the app’s own resolver. -->
-    <string name="jail_net_own_resolver">Connections the app resolves on its own are not affected; they are listed under IP addresses and can be blocked there.</string>
+    <string name="jail_net_own_resolver">Connections using the app’s own DNS aren’t blocked here; block them under IP addresses.</string>
 
     <!-- Blocking a domain or address by hand. -->
     <string name="jail_net_add_title">Block a domain or address</string>
     <!-- The field accepts a domain, an IP address, or an IP address with a port. -->
-    <string name="jail_net_add_label">Domain, IP address or address:port</string>
+    <string name="jail_net_add_label">Domain or IP address</string>
     <!-- Security: A manually entered domain rule also covers its subdomains. -->
     <string name="jail_net_add_supporting">A domain includes its subdomains.</string>
     <!-- The typed input could not be parsed as a supported destination. -->
@@ -572,5 +636,32 @@
     <plurals name="jail_storage_released_apps">
         <item quantity="one">%1$d app</item>
         <item quantity="other">%1$d apps</item>
+    </plurals>
+    <string name="jail_add_files">Add files</string>
+    <string name="jail_import_to">Copy to %1$s (%2$s)?</string>
+    <string name="jail_import_notice">The app can keep or share the copies. Files go to the top of its isolated storage. Existing files are kept.</string>
+    <string name="jail_import_name">File name</string>
+    <string name="jail_import_invalid">Use a valid file name and files up to 2 GiB.</string>
+    <string name="jail_import_copy">Copy</string>
+    <string name="jail_import_cancel">Cancel</string>
+    <string name="jail_import_busy">Copying documents</string>
+    <string name="jail_import_outcome">Files copied or skipped</string>
+    <string name="jail_import_copied">Copied</string>
+    <string name="jail_import_exists">Already exists</string>
+    <string name="jail_import_uncertain">Check the file list</string>
+    <string name="jail_import_done">Done</string>
+    <string name="jail_mode_ask_detail">Ask before reading or writing the clipboard. Unanswered requests are denied.</string>
+    <string name="jail_clipboard_timed_allow">Allowed temporarily</string>
+    <string name="jail_clipboard_timed_deny">Denied temporarily</string>
+    <string name="jail_clipboard_always_allow">Always allow</string>
+    <string name="jail_clipboard_always_deny">Always deny</string>
+    <string name="jail_clipboard_read_status">Read: %1$s</string>
+    <string name="jail_clipboard_write_status">Write: %1$s</string>
+    <string name="jail_clipboard_saved_title">Saved choices</string>
+    <string name="jail_clipboard_clear_all">Clear all</string>
+    <string name="jail_clipboard_clear_choice">Clear saved choice</string>
+    <plurals name="jail_clipboard_saved_count">
+        <item quantity="one">%1$d saved</item>
+        <item quantity="other">%1$d saved</item>
     </plurals>
 </resources>

@@ -148,9 +148,17 @@ fn latest_storage(reader: &Reader, uid: u32, since: i64) -> anyhow::Result<Optio
     let mut stmt = reader.connection().prepare(
         "SELECT max(last_ts)
          FROM access
-         WHERE uid = ?1 AND last_ts >= ?2 AND cat IN ('storage', 'provider')",
+         WHERE uid = ?1 AND last_ts >= ?2 AND cat IN (?3, ?4)",
     )?;
-    let latest: Option<i64> = stmt.query_row(params![uid, since], |r| r.get(0))?;
+    let latest: Option<i64> = stmt.query_row(
+        params![
+            uid,
+            since,
+            i64::from(Category::Storage.code()),
+            i64::from(Category::Provider.code()),
+        ],
+        |r| r.get(0),
+    )?;
     Ok(latest)
 }
 
@@ -165,19 +173,32 @@ fn collect_non_storage(
          FROM access
          JOIN path ON path.id = access.path_id
          WHERE access.uid = ?1 AND access.last_ts >= ?2
-           AND access.cat IN ('system', 'personal', 'service', 'permission')
+           AND access.cat IN (?3, ?4, ?5, ?6)
          GROUP BY access.cat, access.path_id",
     )?;
-    let rows = stmt.query_map(params![uid, since], |r| {
-        Ok((
-            r.get::<_, String>(0)?,
-            r.get::<_, String>(1)?,
-            r.get::<_, i64>(2)?,
-        ))
-    })?;
+    let rows = stmt.query_map(
+        params![
+            uid,
+            since,
+            i64::from(Category::System.code()),
+            i64::from(Category::Personal.code()),
+            i64::from(Category::Service.code()),
+            i64::from(Category::Permission.code()),
+        ],
+        |r| {
+            Ok((
+                r.get::<_, u8>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, i64>(2)?,
+            ))
+        },
+    )?;
     for row in rows {
-        let (cat, path, ts) = row?;
-        let Some(item) = classify(&cat, &path) else {
+        let (cat_code, path, ts) = row?;
+        let Some(cat) = Category::from_code(cat_code) else {
+            continue;
+        };
+        let Some(item) = classify(cat, &path) else {
             continue;
         };
         items
@@ -188,12 +209,12 @@ fn collect_non_storage(
     Ok(())
 }
 
-fn classify(cat: &str, path: &str) -> Option<Item> {
+fn classify(cat: Category, path: &str) -> Option<Item> {
     let topic = match cat {
-        c if c == Category::System.as_str() => rules::topic_of(path),
-        c if c == Category::Personal.as_str() => personal::topic_of(path),
-        c if c == Category::Service.as_str() => binder::topic_of(path),
-        c if c == Category::Permission.as_str() => appops::topic_of(path),
+        Category::System => rules::topic_of(path),
+        Category::Personal => personal::topic_of(path),
+        Category::Service => binder::topic_of(path),
+        Category::Permission => appops::topic_of(path),
         _ => None,
     }?;
     match topic {
@@ -201,18 +222,20 @@ fn classify(cat: &str, path: &str) -> Option<Item> {
         topic::CONTACTS => Some(Item::Contacts),
         topic::MESSAGES | topic::CALL_LOG => Some(Item::Messages),
         topic::CALENDAR => Some(Item::Calendar),
-        topic::ACCOUNTS => Some(Item::ClipboardAccounts),
+        topic::ACCOUNTS => Some(Item::Accounts),
         // Isolation only withholds reading the clipboard, not writing to it.
-        topic::CLIPBOARD => (!CLIPBOARD_WRITES.contains(&path)).then_some(Item::ClipboardAccounts),
+        topic::CLIPBOARD => (!CLIPBOARD_WRITES.contains(&path)).then_some(Item::Clipboard),
         topic::LOCATION | topic::WIFI_INFO => Some(Item::Location),
         topic::CAMERA => Some(Item::Camera),
         topic::MICROPHONE => Some(Item::Microphone),
         // Motion sensors such as the accelerometer are not governed by body_sensors.
         topic::SENSORS => is_body_sensor(path).then_some(Item::BodySensors),
-        topic::ANDROID_ID | topic::PHONE_IDENTITY | topic::SIM_INFO => Some(Item::DeviceIds),
+        topic::ANDROID_ID | topic::DEVICE_NAME | topic::PHONE_IDENTITY | topic::SIM_INFO => {
+            Some(Item::DeviceIds)
+        }
         topic::INSTALLED_APPS | topic::APP_PROBE | topic::USAGE_STATS => Some(Item::InstalledApps),
         // Binder package lookups targeting root managers are filtered by Installed apps.
-        topic::ROOT_CHECK if cat == Category::Service.as_str() => Some(Item::InstalledApps),
+        topic::ROOT_CHECK if cat == Category::Service => Some(Item::InstalledApps),
         topic::NEARBY_DEVICES => Some(Item::NearbyDevices),
         _ => None,
     }
@@ -325,6 +348,18 @@ mod tests {
     }
 
     #[test]
+    fn device_name_setting_maps_to_device_ids_item() {
+        assert_eq!(
+            classify(Category::Service, "setting:global/device_name"),
+            Some(Item::DeviceIds)
+        );
+        assert_eq!(
+            classify(Category::Service, "setting:secure/bluetooth_name"),
+            Some(Item::DeviceIds)
+        );
+    }
+
+    #[test]
     fn heavy_storage_activity_does_not_crowd_out_other_items() {
         let mut f = Fixture::new("crowding");
         f.add_sandbox(10100, "com.example.social", 1000, &["com.example.social"]);
@@ -431,15 +466,13 @@ mod tests {
 
         let recent = f.query("com.example.app", 0, 1000);
         assert_eq!(recent.items.get(&Item::BodySensors), Some(&1120));
-        assert_eq!(recent.items.get(&Item::ClipboardAccounts), Some(&1130));
+        assert_eq!(recent.items.get(&Item::Clipboard), Some(&1130));
         assert_eq!(recent.items.len(), 2);
     }
 
-    #[test]
-    fn maps_every_supported_item_from_its_records() {
-        let mut f = Fixture::new("all-items");
-        f.add_sandbox(10100, "com.example.app", 1000, &["com.example.app"]);
-        let cases = [
+    fn supported_records() -> Vec<(Category, &'static str, i64, Item)> {
+        use Category::Permission;
+        vec![
             (
                 Category::Provider,
                 "content://media/external/images/media",
@@ -461,25 +494,26 @@ mod tests {
                 Item::Calendar,
             ),
             (
-                Category::Permission,
+                Permission,
                 "appop:android:get_accounts",
                 1060,
-                Item::ClipboardAccounts,
+                Item::Accounts,
             ),
             (
-                Category::Permission,
+                Permission,
+                "appop:android:read_clipboard",
+                1061,
+                Item::Clipboard,
+            ),
+            (
+                Permission,
                 "appop:android:fine_location",
                 1070,
                 Item::Location,
             ),
+            (Permission, "appop:android:camera", 1080, Item::Camera),
             (
-                Category::Permission,
-                "appop:android:camera",
-                1080,
-                Item::Camera,
-            ),
-            (
-                Category::Permission,
+                Permission,
                 "appop:android:record_audio",
                 1090,
                 Item::Microphone,
@@ -491,25 +525,33 @@ mod tests {
                 Item::BodySensors,
             ),
             (
-                Category::Permission,
+                Permission,
                 "appop:android:read_phone_state",
                 1110,
                 Item::DeviceIds,
             ),
             (
-                Category::Permission,
+                Permission,
                 "appop:android:get_usage_stats",
                 1120,
                 Item::InstalledApps,
             ),
             (
-                Category::Permission,
+                Permission,
                 "appop:android:nearby_wifi_devices",
                 1130,
                 Item::NearbyDevices,
             ),
-        ];
-        for (cat, path, ts, _) in cases {
+        ]
+    }
+
+    #[test]
+    fn maps_every_supported_item_from_its_records() {
+        let mut f = Fixture::new("all-items");
+        f.add_sandbox(10100, "com.example.app", 1000, &["com.example.app"]);
+        let cases = supported_records();
+
+        for &(cat, path, ts, _) in &cases {
             f.record(10100, "com.example.app", cat, path, ts);
         }
 

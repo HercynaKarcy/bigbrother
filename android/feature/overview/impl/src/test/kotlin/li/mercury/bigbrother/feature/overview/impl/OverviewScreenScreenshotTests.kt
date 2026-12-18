@@ -38,6 +38,7 @@ import li.mercury.bigbrother.core.screenshottesting.captureForDevice
 import li.mercury.bigbrother.core.screenshottesting.captureMultiDevice
 import li.mercury.bigbrother.core.screenshottesting.captureStoreScreenshot
 import li.mercury.bigbrother.core.screenshottesting.screenshotName
+import li.mercury.bigbrother.core.testing.data.sampleScopes
 import li.mercury.bigbrother.core.ui.readFiles
 import org.junit.Rule
 import org.junit.Test
@@ -67,6 +68,27 @@ class OverviewScreenScreenshotTests {
     @Config(qualifiers = "zh-rCN")
     fun givenDemoRecords_whenShownInChinese_thenMatchesStoreScreenshot() {
         composeTestRule.captureStoreScreenshot(StoreScreenshotType.PHONE, "1_overview") { Overview() }
+    }
+
+    @Test
+    fun givenUnselectedScopes_whenShown_thenOfferSetupAboveRecords() {
+        composeTestRule.captureMultiDevice("OverviewScopeReminder") {
+            Overview { it.copy(scopeReminder = sampleScopes()) }
+        }
+    }
+
+    @Test
+    fun givenRecordingStoppedAndMissingScopes_whenShown_thenSeparateTheTwoNotices() {
+        capturePhone("OverviewStoppedWithScopeReminder") {
+            Overview { it.copy(recording = false, scopeReminder = sampleScopes()) }
+        }
+    }
+
+    @Test
+    fun givenUnselectedScopes_whenFontScaleIsDoubled_thenKeepBothActionsVisible() {
+        composeTestRule.captureForDevice("phone_large_text", DefaultTestDevices.PHONE.spec, "OverviewScopeReminder", fontScale = 2f) {
+            Overview { it.copy(scopeReminder = sampleScopes()) }
+        }
     }
 
     @Test

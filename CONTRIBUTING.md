@@ -56,7 +56,7 @@ to notice, and checks that each left a record:
 
 `scripts/check-sandbox.sh` runs the same app outside the sandbox, inside it
 and outside again, and checks what it sees each time
-([docs/sandbox.md](docs/sandbox.md)). It needs the LSPosed hook, with the
+([docs/sandbox.md](docs/sandbox.md)). It needs the LSPosed or Vector hook, with the
 `system` scope, for the identity checks, and skips them without it:
 
 ```sh
@@ -67,7 +67,7 @@ and outside again, and checks what it sees each time
 sandbox withholds, an app that came with the system and holds it in the
 sandbox, and checks that the permission manager answers it does not hold
 the permission with the item on, and that it does with the item off and
-after the app leaves. It needs the LSPosed hook, and is for test devices:
+after the app leaves. It needs the LSPosed or Vector hook, and is for test devices:
 
 ```sh
 ./scripts/check-privileged.sh
@@ -108,7 +108,7 @@ starts the daemon:
 
 The Device workflow (`.github/workflows/device.yml`) runs these checks and
 the permission matrix on emulators of API 33 to 36, with the matrix shared
-between two more emulators of each (`--shard 1/2` and `--shard 2/2`). Without LSPosed there,
+between two more emulators of each (`--shard 1/2` and `--shard 2/2`). Without LSPosed or Vector there,
 the sandbox check skips what needs the hook.
 
 Screenshot tests ([Roborazzi](https://github.com/takahirom/roborazzi)) render
@@ -258,3 +258,15 @@ CI, push a tag that matches `version`.
 publishes them with the R8 mapping and a SHA-256 checksum file. It needs the
 repository secrets `SIGNING_KEYSTORE_BASE64`, `SIGNING_STORE_PASSWORD`,
 `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`.
+
+After publication, the **Sync LSPosed** job copies the APK and release notes
+to [the module repository](https://github.com/Xposed-Modules-Repo/li.mercury.bigbrother).
+Set the source repository's `LSPOSED_RELEASE_TOKEN` secret to a dedicated token
+with permission to publish releases there. Only the publishing step uses it.
+The job verifies the build attestation for the tag, reads the version code
+from the APK's `module.prop` and checks the uploaded APK before and after
+publication. For example, `v0.6.3` maps to `17-0.6.3`.
+
+If the sync fails, run **Sync LSPosed** from `main` with the original tag.
+It can resume a matching draft or verify an existing release without building
+or signing again. Investigate a conflicting version or checksum before retrying.

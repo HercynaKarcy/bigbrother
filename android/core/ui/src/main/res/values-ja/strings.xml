@@ -74,6 +74,7 @@
     <string name="topic_enabled_services_title">有効な入力方法とユーザー補助サービス</string>
     <string name="topic_sensors_title">センサー</string>
     <string name="topic_android_id_title">Android ID</string>
+    <string name="topic_drm_id_title">DRM デバイス ID</string>
     <string name="topic_device_name_title">デバイス名</string>
     <string name="topic_camera_title">カメラ</string>
     <string name="topic_microphone_title">マイク</string>
@@ -221,7 +222,8 @@
     <string name="jail_item_contacts">連絡先</string>
     <string name="jail_item_messages">メッセージと通話履歴</string>
     <string name="jail_item_calendar">カレンダー</string>
-    <string name="jail_item_clipboard_accounts">クリップボードとアカウント</string>
+    <string name="jail_item_clipboard">クリップボード</string>
+    <string name="jail_item_accounts">アカウント</string>
     <string name="jail_item_location">位置情報</string>
     <string name="jail_item_camera">カメラ</string>
     <string name="jail_item_microphone">マイク</string>
@@ -242,4 +244,9 @@
     <string name="jail_mode_selected_photos">選択した写真と動画のみ</string>
     <string name="jail_summary_no_network">ネットワークなし</string>
     <string name="jail_summary_recording">接続を記録中</string>
+    <string name="scopes_missing">未選択のスコープ · %1$d</string>
+    <string name="scopes_restart">端末を再起動してください</string>
+    <string name="scopes_unknown">スコープを確認できません</string>
+    <string name="scopes_selected">すべてのスコープを選択済み</string>
+    <string name="scopes_hide">通知を非表示</string>
 </resources>

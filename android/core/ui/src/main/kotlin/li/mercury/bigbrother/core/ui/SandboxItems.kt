@@ -34,7 +34,8 @@ enum class SandboxItemGroup(@StringRes val title: Int, val items: List<SandboxIt
             SandboxItem.CONTACTS,
             SandboxItem.MESSAGES,
             SandboxItem.CALENDAR,
-            SandboxItem.CLIPBOARD_ACCOUNTS,
+            SandboxItem.CLIPBOARD,
+            SandboxItem.ACCOUNTS,
             SandboxItem.NOTIFICATION_CONTENT,
             SandboxItem.SCREEN_CONTENT,
         ),
@@ -63,7 +64,8 @@ val SandboxItem.title: Int
         SandboxItem.CONTACTS -> R.string.jail_item_contacts
         SandboxItem.MESSAGES -> R.string.jail_item_messages
         SandboxItem.CALENDAR -> R.string.jail_item_calendar
-        SandboxItem.CLIPBOARD_ACCOUNTS -> R.string.jail_item_clipboard_accounts
+        SandboxItem.ACCOUNTS -> R.string.jail_item_accounts
+        SandboxItem.CLIPBOARD -> R.string.jail_item_clipboard
         SandboxItem.LOCATION -> R.string.jail_item_location
         SandboxItem.CAMERA -> R.string.jail_item_camera
         SandboxItem.MICROPHONE -> R.string.jail_item_microphone
@@ -77,7 +79,7 @@ val SandboxItem.title: Int
         SandboxItem.NETWORK_RECORD -> R.string.jail_network_record
     }
 
-/** Whether [mode] can take effect on [sdkInt]. */
+/** Clipboard consent depends on the installed hook. Only selected photos require a specific Android API. */
 fun isModeSupported(mode: SandboxMode, sdkInt: Int = Build.VERSION.SDK_INT): Boolean = mode != SandboxMode.SELECTED_PHOTOS || sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
 
 /**

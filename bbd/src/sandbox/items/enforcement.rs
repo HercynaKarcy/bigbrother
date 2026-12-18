@@ -40,6 +40,12 @@ impl Settings {
             if self.held_for(item).into_iter().any(|name| !held(name)) {
                 missing.push(Part::AppOps);
             }
+            if matches!(self.mode(item), Mode::SelectedContacts(_)) && !parts.contacts_hook {
+                missing.push(Part::ContactsHook);
+            }
+            if self.mode(item) == Mode::Ask && !parts.clipboard_hook {
+                missing.push(Part::ClipboardHook);
+            }
             if item == Item::Storage && !parts.uri_grants_hook {
                 missing.push(Part::UriGrantsHook);
             }
@@ -69,8 +75,12 @@ impl Settings {
             {
                 missing.push(Part::AnswerKept);
             }
-            if item == Item::InstalledApps && !parts.app_list_hook {
-                missing.push(Part::AppListHook);
+            if item == Item::InstalledApps {
+                if !parts.app_list_hook {
+                    missing.push(Part::AppListHook);
+                } else if matches!(self.mode(item), Mode::Allow(_)) && !parts.visible_apps_hook {
+                    missing.push(Part::VisibleAppsHook);
+                }
             }
             if item == Item::Network && !parts.packet_filter {
                 missing.push(Part::PacketFilter);

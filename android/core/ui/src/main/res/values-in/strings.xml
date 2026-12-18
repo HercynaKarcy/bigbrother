@@ -74,6 +74,7 @@
     <string name="topic_enabled_services_title">Metode masukan dan layanan aksesibilitas diaktifkan</string>
     <string name="topic_sensors_title">Sensor</string>
     <string name="topic_android_id_title">Android ID</string>
+    <string name="topic_drm_id_title">ID perangkat DRM</string>
     <string name="topic_device_name_title">Nama perangkat</string>
     <string name="topic_camera_title">Kamera</string>
     <string name="topic_microphone_title">Mikrofon</string>
@@ -221,7 +222,8 @@
     <string name="jail_item_contacts">Kontak</string>
     <string name="jail_item_messages">Pesan dan log panggilan</string>
     <string name="jail_item_calendar">Kalender</string>
-    <string name="jail_item_clipboard_accounts">Papan klip dan akun</string>
+    <string name="jail_item_clipboard">Papan klip</string>
+    <string name="jail_item_accounts">Akun</string>
     <string name="jail_item_location">Lokasi</string>
     <string name="jail_item_camera">Kamera</string>
     <string name="jail_item_microphone">Mikrofon</string>
@@ -242,4 +244,9 @@
     <string name="jail_mode_selected_photos">Foto dan video terpilih</string>
     <string name="jail_summary_no_network">Tidak ada jaringan</string>
     <string name="jail_summary_recording">Merekam koneksi</string>
+    <string name="scopes_missing">Cakupan belum dipilih · %1$d</string>
+    <string name="scopes_restart">Mulai ulang perangkat</string>
+    <string name="scopes_unknown">Cakupan modul tidak diketahui</string>
+    <string name="scopes_selected">Semua cakupan dipilih</string>
+    <string name="scopes_hide">Sembunyikan pengingat</string>
 </resources>

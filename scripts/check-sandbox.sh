@@ -49,7 +49,7 @@ SANDBOX_ENTRIES="Android DCIM Documents Download Movies Music Pictures"
 max_hold_us=20000
 # Every item of the sandbox (`bbd/src/sandbox/items.rs`), each set to on,
 # back to the global settings, or off but for device_ids.
-ITEMS="storage cpu_info contacts messages calendar clipboard_accounts location camera microphone
+ITEMS="storage cpu_info contacts messages calendar accounts clipboard location camera microphone
 body_sensors device_ids installed_apps nearby_devices notification_content screen_content"
 ALL_ON="" ALL_GLOBAL="" ONLY_IDS=""
 for item in $ITEMS; do
@@ -82,7 +82,8 @@ declare -A ITEM_OPS=(
     [contacts]="android:read_contacts android:write_contacts"
     [messages]="android:read_sms android:receive_sms android:read_call_log"
     [calendar]="android:read_calendar android:write_calendar"
-    [clipboard_accounts]="android:read_clipboard android:get_accounts"
+    [accounts]="android:get_accounts"
+    [clipboard]="android:read_clipboard"
     [location]="android:coarse_location android:fine_location android:wifi_scan"
     [camera]="android:camera"
     [microphone]="android:record_audio"
@@ -124,19 +125,35 @@ while (($# > 0)); do
     shift 2
 done
 
+root_shell=
+is_root_shell() {
+    if [[ -z "$root_shell" ]]; then
+        if [[ "$(adb shell -n id -u | tr -d '\r')" == 0 ]]; then
+            root_shell=yes
+        else
+            root_shell=no
+        fi
+    fi
+    [[ "$root_shell" == yes ]]
+}
+shell_quote() {
+    printf "'%s'" "${1//\'/\'\\\'\'}"
+}
 as_root() {
-    if [[ "$(adb shell -n id -u | tr -d '\r')" == 0 ]]; then
-        adb shell -n "$*"
+    local cmd="$*"
+    if is_root_shell; then
+        adb shell -n "$cmd"
     else
-        adb shell -n su -c "'$*'"
+        adb shell -n "su -c $(shell_quote "$cmd")"
     fi
 }
 # Variant of as_root that forwards stdin without consuming it on the uid probe.
 as_root_stdin() {
-    if [[ "$(adb shell -n id -u | tr -d '\r')" == 0 ]]; then
-        adb shell -T "$*"
+    local cmd="$*"
+    if is_root_shell; then
+        adb shell -T "$cmd"
     else
-        adb shell -T su -c "'$*'"
+        adb shell -T "su -c $(shell_quote "$cmd")"
     fi
 }
 # Run `op` (`cat` or `rm -f`) on a `/data/media/0/<rel>` path passed over stdin
@@ -356,10 +373,10 @@ content delete --uri "content://com.android.calendar/calendars?caller_is_syncada
 EOF
     as_root "sh $SEED; rm -f $SEED" >/dev/null 2>&1 || true
     adb shell cmd notification disallow_listener "$PACKAGE/$PACKAGE.NotificationProbe" >/dev/null 2>&1 || true
-    if [[ "${accessibility:-null}" == null ]]; then
+    if [[ "$accessibility" == null ]]; then
         as_root "settings delete secure enabled_accessibility_services" >/dev/null 2>&1 || true
     else
-        as_root "settings put secure enabled_accessibility_services $accessibility" >/dev/null 2>&1 || true
+        as_root "settings put secure enabled_accessibility_services $(shell_quote "$accessibility")" >/dev/null 2>&1 || true
     fi
     as_shell cmd location providers remove-test-provider gps >/dev/null 2>&1 || true
     adb shell appops set com.android.shell android:mock_location "${mock_location:-default}" >/dev/null 2>&1 || true
@@ -807,16 +824,14 @@ check "the contacts op is allowed ($(op_mode "$granted" android:read_contacts))"
     [ "$(op_mode "$granted" android:read_contacts)" = 0 ]
 check_if "${seeded[contacts]}" "$NOT_KEPT" "the contacts are back ($(seen "$granted" contacts))" [ "$(seen "$granted" contacts)" = "$(seen "$outside" contacts)" ]
 
-# What a green run did not cover, in sight.
-echo "$skipped check(s) skipped"
 # The screen, given to one of the canary's two accessibility services as
 # the user gives it, and nothing started in between.
 echo "with the screen given to one accessibility service:"
 give_screen() {
     if [[ "$accessibility" == null || -z "$accessibility" ]]; then
-        as_root "settings put secure enabled_accessibility_services ${SCREEN% }"
+        as_root "settings put secure enabled_accessibility_services $(shell_quote "${SCREEN% }")"
     else
-        as_root "settings put secure enabled_accessibility_services $accessibility:${SCREEN% }"
+        as_root "settings put secure enabled_accessibility_services $(shell_quote "$accessibility:${SCREEN% }")"
     fi
 }
 give_screen
@@ -835,6 +850,8 @@ done
 check "given again by the user, it is taken back ($(seeing))" [ -z "$(seeing)" ]
 as_root "$BBD sandbox disable $PACKAGE" >/dev/null
 check "out of the sandbox, the one service has it again, and no other ($(seeing))" [ "$(seeing)" = "$SCREEN" ]
+
+echo "$skipped check(s) skipped"
 
 if ((failed > 0)); then
     echo "$failed check(s) failed"

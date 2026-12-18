@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+     Copyright (C) 2026 Mercury Li
+
+     This program is free software: you can redistribute it and/or modify
+     it under the terms of the GNU General Public License version 3 as
+     published by the Free Software Foundation.
+
+     This program is distributed in the hope that it will be useful,
+     but WITHOUT ANY WARRANTY; without even the implied warranty of
+     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+     GNU General Public License for more details.
+
+     You should have received a copy of the GNU General Public License
+     along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+<resources>
+    <string name="clipboard_request">%1$s muốn đọc bảng nhớ tạm</string>
+    <string name="clipboard_deny">Từ chối</string>
+    <string name="clipboard_allow">Cho phép</string>
+    <string name="clipboard_once">1 lần</string>
+    <string name="clipboard_minutes">%1$d phút</string>
+    <string name="clipboard_hour">1 giờ</string>
+    <string name="clipboard_always">Luôn luôn</string>
+    <string name="clipboard_countdown">Từ chối (%1$ds)</string>
+    <string name="clipboard_write_request">%1$s muốn ghi vào bảng nhớ tạm</string>
+    <string name="clipboard_clear_request">%1$s muốn xóa bảng nhớ tạm</string>
+    <string name="clipboard_write_sensitive">Nội dung nhạy cảm</string>
+    <string name="clipboard_write_non_text">Nội dung không phải văn bản</string>
+</resources>

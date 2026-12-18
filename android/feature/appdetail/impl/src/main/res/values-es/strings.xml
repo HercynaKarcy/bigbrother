@@ -227,4 +227,87 @@
     <string name="duration_days_hours">%1$d d %2$d h</string>
     <string name="expanded">Expandido</string>
     <string name="collapsed">Contraído</string>
+    <string name="app_detail_mode_timeline">Cronología</string>
+    <string name="app_detail_mode_categories">Por categoría</string>
+
+    <string name="timeline_today">Hoy</string>
+    <string name="timeline_yesterday">Ayer</string>
+    <string name="timeline_hourly_summary">Resumen por hora</string>
+    <string name="timeline_focused_empty">No hay registros en este periodo</string>
+    <string name="timeline_chart_hourly">Actividad por hora</string>
+    <string name="timeline_chart_daily">Actividad diaria</string>
+    <string name="timeline_chart_activity">Actividad a lo largo del tiempo</string>
+    <string name="timeline_chart_allowed">Permitido</string>
+    <string name="timeline_chart_denied">Denegado</string>
+    <string name="range_short_hour">1 h</string>
+    <string name="range_short_day">24 h</string>
+    <string name="range_short_week">7 d</string>
+    <string name="range_short_all">Todo</string>
+    <string name="timeline_chart_allowed_count">Permitido: %1$s</string>
+    <string name="timeline_chart_denied_count">Denegado: %1$s</string>
+    <string name="timeline_chart_previous_period">Periodo anterior</string>
+    <string name="timeline_chart_next_period">Periodo siguiente</string>
+    <string name="timeline_chart_only">Solo %s</string>
+    <string name="timeline_chart_view_all">Ver todo</string>
+    <string name="timeline_chart_now">Ahora</string>
+    <string name="timeline_chart_choose_period">Elegir periodo</string>
+    <string name="timeline_chart_all_periods">Todos los periodos</string>
+    <string name="timeline_chart_period_counts">Permitido: %1$s, denegado: %2$s</string>
+    <string name="timeline_files_read_title">Leyó archivos</string>
+    <string name="timeline_files_opened_title">Abrió archivos</string>
+    <string name="timeline_files_looked_title">Buscó archivos</string>
+    <string name="timeline_files_access_title">Acceso a archivos</string>
+    <string name="timeline_files_looked_section">Buscados</string>
+    <string name="detail_app_not_installed">No instalada</string>
+    <string name="detail_phone_imei">IMEI</string>
+    <string name="detail_phone_meid">MEID</string>
+    <string name="detail_phone_device_id">ID del dispositivo</string>
+    <string name="detail_phone_imsi">ID de suscriptor (IMSI)</string>
+    <string name="detail_phone_sim_serial">Número de serie SIM</string>
+    <string name="detail_phone_number">Número de teléfono</string>
+    <string name="detail_wifi_scan">Escaneo de Wi-Fi cercanas</string>
+    <string name="detail_wifi_connection">Wi-Fi conectada</string>
+    <string name="detail_wifi_saved">Redes Wi-Fi guardadas</string>
+    <string name="detail_location_cell">Torres celulares</string>
+    <string name="detail_location_gps">GPS</string>
+    <string name="detail_location_precise">Ubicación precisa</string>
+    <string name="detail_location_approximate">Ubicación aproximada</string>
+    <string name="detail_apps_all_list">Lista de apps instaladas</string>
+    <string name="detail_apps_by_permission">Apps por permiso</string>
+    <string name="detail_collection_sms_inbox">Bandeja de entrada de SMS</string>
+    <string name="detail_collection_sms_sent">Mensajes enviados</string>
+    <string name="detail_collection_sms_draft">Borradores de mensajes</string>
+    <string name="detail_collection_conversations">Conversaciones de mensajes</string>
+    <string name="detail_collection_sim_contacts">Contactos de la SIM</string>
+    <string name="detail_collection_phone_numbers">Números de teléfono</string>
+    <string name="detail_collection_profile">Perfil del propietario</string>
+    <string name="detail_collection_calendar_events">Eventos del calendario</string>
+    <string name="detail_collection_calendars">Calendarios</string>
+    <string name="timeline_partly_denied">%1$s (denegado: %2$s)</string>
+    <string name="timeline_action_times">%1$s %2$s×</string>
+    <plurals name="timeline_hour_count">
+        <item quantity="one">%d evento</item>
+        <item quantity="many">%d eventos</item>
+        <item quantity="other">%d eventos</item>
+    </plurals>
+    <plurals name="timeline_paths_looked">
+        <item quantity="one">Buscó %d ruta</item>
+        <item quantity="many">Buscó %d rutas</item>
+        <item quantity="other">Buscó %d rutas</item>
+    </plurals>
+    <plurals name="timeline_queried_times">
+        <item quantity="one">Consultado %d vez</item>
+        <item quantity="many">Consultado %d veces</item>
+        <item quantity="other">Consultado %d veces</item>
+    </plurals>
+    <plurals name="timeline_returned_entries">
+        <item quantity="one">hasta %d elemento</item>
+        <item quantity="many">hasta %d elementos</item>
+        <item quantity="other">hasta %d elementos</item>
+    </plurals>
+    <plurals name="timeline_media_opened">
+        <item quantity="one">Abrió %d archivo</item>
+        <item quantity="many">Abrió %d archivos</item>
+        <item quantity="other">Abrió %d archivos</item>
+    </plurals>
 </resources>

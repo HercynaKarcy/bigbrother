@@ -49,14 +49,15 @@ any way.
 
 | | What the app gets | How | Needs |
 | --- | --- | --- | --- |
-| Shared storage | A directory of its own in place of `/storage/emulated/<user>`, empty at first, which it can write to. Its own `Android/data`, `obb` and `media` directories stay. Other volumes (SD cards) are empty. A file chosen for it in the system's file picker is open to it for that use only. | Mounts made in the app's mount namespace as it starts; a hook in system_server for the files picked through the system | root; LSPosed for picked files |
+| Shared storage | A directory of its own in place of `/storage/emulated/<user>`, empty at first, which it can write to. Its own `Android/data`, `obb` and `media` directories stay. Other volumes (SD cards) are empty. A file chosen for it in the system's file picker is open to it for that use only. | Mounts made in the app's mount namespace as it starts; a hook in system_server for the files picked through the system | root; LSPosed or Vector for picked files |
 | Kernel information | `/proc/cpuinfo` without what names the chip | The same mounts | root |
-| Personal data | Nothing: contacts, calendar, messages, call log, accounts, location, clipboard, camera, microphone, body sensors, media, usage statistics, nearby devices | App ops set to "ignored" for the app's uid; for an approximate location, the precise location permission revoked | root |
+| Contacts | An empty list by default or [selected contact details](#selected-contacts) | App ops for an empty list, a read-only view for selected details | root, plus LSPosed or Vector for selected details |
+| Personal data | No access to calendar, messages, call log, accounts, location, clipboard, camera, microphone, body sensors, media, usage statistics, nearby devices | App ops set to "ignored" for the app's uid; for an approximate location, the precise location permission revoked | root |
 | Other apps' notifications, the screen | Nothing: its notification listeners and accessibility services lose the access the user gave them, which comes back when it leaves | The access taken as a permission is, and given back | root |
-| Identity | An ANDROID_ID of its own, fixed per app; an advertising ID of zeros; no installed app other than itself and what came with the system | Hooks in system_server | LSPosed |
+| Identity | A stable ANDROID_ID per app, an advertising ID of zeros and a filtered list of installed apps with optional exceptions | Hooks in system_server | LSPosed or Vector |
 | Network | No connection: what the app sends is refused at once, but for what it sends to the device itself, and the names it looks up are not asked for. Off unless turned on | A rule in the kernel's packet filter, which looks the socket's uid up in a list; a mount over the socket of the system's resolver in the app's processes | root |
 
-The mounts, the app ops and the packet filter work without LSPosed. `bbd sandbox status` says which parts
+The mounts, the app ops and the packet filter work without LSPosed or Vector. `bbd sandbox status` says which parts
 are in place on the device. `bbd sandbox list` names, for each app, the
 items that are on but not in effect and the part each lacks: the mounts,
 the app ops (read back after they are set, and whenever the system changes
@@ -107,16 +108,17 @@ using the app" does:
 | --- | --- | --- |
 | `storage` | Shared storage of its own; an empty media library; picked files for that use only | off, on, selected_photos |
 | `cpu_info` | `/proc/cpuinfo` without what names the chip | off, on |
-| `contacts` | No contacts | off, on |
+| `contacts` | No contacts by default, or read-only access to selected details | off, on, [selected](#selected-contacts) |
 | `messages` | No messages or call log | off, on |
 | `calendar` | No calendar | off, on |
-| `clipboard_accounts` | An empty clipboard, no accounts | off, on |
+| `clipboard` | An empty clipboard | off, on, ask (per app) |
+| `accounts` | No accounts | off, on |
 | `location` | No location; with coarse, an approximate one only, as with precise location turned off | off, on, coarse, foreground |
 | `camera` | No camera image | off, on, foreground |
 | `microphone` | Silence; the sound of other apps and of calls cannot be recorded | off, on, foreground |
 | `body_sensors` | No body sensor or activity data, nor, from Android 16, heart rate, skin temperature or oxygen saturation | off, on |
 | `device_ids` | An ANDROID_ID of its own; an advertising ID of zeros; no phone number, phone state or MAC addresses | off, on |
-| `installed_apps` | No installed app but itself and the system's; no usage statistics | off, on |
+| `installed_apps` | System apps, packages with the same app ID and any selected apps. No usage statistics | off, on, `allow:pkg.one+pkg.two` |
 | `nearby_devices` | No Bluetooth or Wi-Fi devices nearby | off, on |
 | `notification_content` | No notification access: other apps' notifications cannot be read; its own still show | off, on |
 | `screen_content` | Its accessibility services off: what is on screen cannot be read or acted on; the screen is captured only with Android's consent | off, on |
@@ -145,6 +147,112 @@ $bbd sandbox set com.example.app microphone=foreground
 $bbd sandbox set com.example.app camera=global   # follows the global settings again
 $bbd sandbox set com.example.app network=on      # no network
 ```
+
+### Selected contacts
+
+In Vector or LSPosed, select **Contacts Storage** for Big Brother and
+restart the device. Open **Jail › Global settings › Contacts** and choose
+**Selected contacts only**. Big Brother checks that the contacts provider
+can filter requests before you start a list. The check reads no contacts.
+Expand a contact and select individual names, phone numbers or email
+addresses. **Preview** shows the selected fields. **Save** applies the list
+to all isolated apps that follow this setting, including apps added later.
+
+To give one app a different list, open **Contacts** on its Jail page.
+Choose **Customize for this app** if it follows a global list, or
+**Selected contacts only** to start a new list. An app keeps its own list
+even when it matches the global list. Choose **Empty list** to share
+nothing with that app, or reset the item to follow the global setting.
+Either preset clears the global list and keeps individual lists.
+
+The picker reads the primary user's contacts when it opens. It keeps the
+values in memory and saves only references to selected fields. If a field
+changes, select it again to share the new value.
+Read-only access requires the LSPosed or Vector hook in the system contacts
+provider. The app must have its own UID on the primary user and Android
+permission to read contacts.
+
+The CLI uses `contacts=on` for the ordinary empty list enforced by app ops.
+`contacts=off` leaves access to Android. The provider returns no rows for
+`contacts=selected:` without any references.
+
+```sh
+$bbd sandbox global "contacts=selected:$name+$phone"
+$bbd sandbox set com.example.app "contacts=selected:$phone"
+$bbd sandbox set com.example.app contacts=global
+```
+
+Each selected field is a ContactsContract.Data row. Add the row references
+after `selected:`, separated by `+`. `ContactGrant.forRow` produces a
+reference from the row ID, raw contact ID, contact ID, data version, MIME
+type and value. The saved reference contains the row ID and the first 128 bits
+of a SHA-256 digest. Treat these references as private. A change to any of
+those fields invalidates the reference. Each list can contain up to 48
+rows. Up to 128 primary-user installations can use selections. Saving a
+global selection counts followers and individual selections, including
+apps temporarily outside Jail.
+
+Without a matching name the view uses a selected detail for display. The hook
+answers common list, detail, filter and lookup queries from the validated
+rows. It supports a subset of provider selections. Unsupported queries return
+no rows. Photos, files, notes and edits are unavailable in this view.
+
+When the hook is unavailable, an app with Android contacts access can read
+the full address book. This includes startup and recovery. The existing
+provider crash guard skips hook installation after three starts within five
+minutes. The hook can return on a later provider start outside that window.
+While a selection is active, the helper holds a reference to the provider
+and watches for its death. The provider drops its selection on helper death
+or after 30 seconds of awake time without a renewal. The daemon renews every
+10 seconds while a selection is active and requests a refresh when the
+helper or provider restarts. Removing the last selection sends a clear
+immediately. A failed clear is retried until the lease expires.
+
+A new query sees the updated view. Previously
+returned data, including open cursors and app caches, cannot be withdrawn.
+
+`bbd sandbox list --json` checks the live provider for each selection.
+An unmet `contacts_hook` indicates a missing or inactive selection.
+`contacts_unknown` means the check could not be completed. This check covers
+provider policy delivery. It cannot certify other providers, vendor services
+or copies of contacts held elsewhere.
+
+### Installed apps
+
+By default, Jail hides other user-installed apps. It leaves system apps
+and packages that share the caller's app ID visible. If an isolated app
+needs to find a companion app, you can make an exception for that package.
+Android's visibility rules still apply, and Jail still blocks access to
+usage statistics.
+
+In **Jail**, open **Global settings** or select an isolated app. Expand
+**Installed apps**, choose which other apps to keep visible and tap **Save**.
+The global list applies to all isolated apps that follow this setting,
+including apps added to Jail later.
+
+Saving from an app's page gives it a separate list, even if the selection
+matches the global list. Clear the selection and save to block all exceptions
+for that app. Tap **Reset to global setting** to follow the global list again.
+
+The same settings are available through `bbd`. Use `allow:` followed by
+the exact package names separated by `+`.
+
+```sh
+$bbd sandbox global installed_apps=allow:com.example.reader+com.example.picker
+$bbd sandbox set com.example.app installed_apps=allow:com.example.reader
+$bbd sandbox set com.example.app installed_apps=on       # no exceptions
+$bbd sandbox set com.example.app installed_apps=global   # follow the global list
+```
+
+All packages sharing a uid use the same list. Package names are
+case-sensitive and remain on the list across reinstalls. The names and
+`+` separators together can occupy up to 16 KiB.
+
+Use `on` for an empty list of exceptions. Both global presets set this
+item to `on`, which clears the global list. With `off`, Android alone
+controls package visibility and access to usage statistics.
+
+### Applying changes
 
 A change takes effect at once. It ends the app's processes if what is
 mounted for it changes (`storage`, `cpu_info`), or an item that was off is
@@ -529,7 +637,7 @@ the app; `bbd sandbox list` then names the mounts as missing for
 ### The hook
 
 `Settings.Secure.ANDROID_ID` and the list of installed apps are answered
-inside system_server. The app's LSPosed module hooks the settings
+inside system_server. The app's LSPosed or Vector module hooks the settings
 provider's entry points (`ContentProvider.Transport.call` and `query`) and
 the package manager's visibility check (`shouldFilterApplication`), and
 answers by the calling uid, which Binder reports and an app cannot forge.
@@ -557,14 +665,14 @@ not hold them:
 | `device_ids` | `READ_PRIVILEGED_PHONE_STATE` | The phone's identifiers, its number, the SIM cards' details |
 | `device_ids` | `LOCAL_MAC_ADDRESS` | The device's Wi-Fi and Bluetooth MAC addresses |
 | `installed_apps` | `READ_NETWORK_USAGE_HISTORY` | The network use of every app |
-| `clipboard_accounts` | `GET_ACCOUNTS_PRIVILEGED` | The accounts of every app |
+| `accounts` | `GET_ACCOUNTS_PRIVILEGED` | The accounts of every app |
 | `microphone` | `CAPTURE_AUDIO_OUTPUT`, `CAPTURE_MEDIA_OUTPUT`, `CAPTURE_VOICE_COMMUNICATION_OUTPUT`, `CALL_AUDIO_INTERCEPTION` | The sound other apps play and that of calls, which needs no microphone app op |
 | `microphone` | `CAPTURE_AUDIO_HOTWORD` | The microphone for hotwords, under an app op of its own |
 | `screen_content` | `CAPTURE_VIDEO_OUTPUT`, `CAPTURE_SECURE_VIDEO_OUTPUT`, `ADD_MIRROR_DISPLAY` | A copy of the screen on a virtual display, secure windows too |
 | `screen_content` | `MANAGE_MEDIA_PROJECTION` | Screen capture it grants itself, with no consent asked |
 | `screen_content` | `READ_FRAME_BUFFER` | Screenshots of the screen and of recent tasks |
 | `installed_apps`, `location`, `notification_content` | `READ_LOGS`, `READ_DROPBOX_DATA` | Every app's log, and the system's reports of what crashed or stopped answering (DropBox): the apps run, the notifications posted, the places |
-| `installed_apps`, `location`, `notification_content`, `clipboard_accounts`, `device_ids`, `nearby_devices`, `screen_content` | `DUMP` | The system services' dumps (`dumpsys`): the apps and their use, the last locations, the notifications, the accounts, the identifiers, the devices nearby, the windows and what they show |
+| `installed_apps`, `location`, `notification_content`, `accounts`, `clipboard`, `device_ids`, `nearby_devices`, `screen_content` | `DUMP` | The system services' dumps (`dumpsys`): the apps and their use, the last locations, the notifications, the accounts, the identifiers, the devices nearby, the windows and what they show |
 
 The microphone's are withheld in the foreground too: none of these asks
 whether the app is in the foreground. `DUMP` stays withheld while any of
@@ -700,10 +808,20 @@ grants count again once `storage` is off or the app leaves the sandbox; none
 is removed. Going by when a grant was persisted would not do: the app can
 persist one again at any time.
 
-The daemon lists the uids with `device_ids`, `installed_apps`, `storage` or
-`clipboard_accounts` on in `/data/system/big_brother_sandbox`. An `items`
-line names the first three that are on, `none` if none is; a uid without
-one has `device_ids` and `installed_apps`. A `withhold` line names the
+The daemon lists the uids with hook items or withheld permissions in
+`/data/system/big_brother_sandbox`. The `items` line names active
+`device_ids`, `installed_apps`, `storage` and `clipboard` (only for
+`ask`), or `none` for an empty list. If the line is missing, the hook
+assumes `device_ids` and `installed_apps` are active.
+
+A `visible <uid> <package>[+<package>]` line lists the exceptions for a
+uid with `installed_apps` enabled. The hook looks up a package name only
+when the caller has exceptions and Jail would otherwise hide the package.
+If the lookup fails, the default filter stays active. The
+`visible_apps_hook` status reports this failure separately. Restart Android
+after updating the hook to load the new code.
+
+A `withhold` line names the
 permissions its items withhold: those of the table above, and with
 `device_ids` the advertising ID's, `com.google.android.gms.permission.AD_ID`;
 `none` if there are none. The daemon is the one place these permissions
@@ -721,7 +839,7 @@ loaded revision and reports the health of each part in
 `/data/system/big_brother_sandbox.status`.
 
 Jail reports when the hook has not loaded. Enable Big Brother's `system`
-scope in LSPosed and restart the device in that case. A loaded hook reports
+scope in LSPosed or Vector and restart the device in that case. A loaded hook reports
 unsupported framework signatures and runtime failures separately.
 
 A fault in system_server restarts the device, so every hook falls back to
@@ -818,3 +936,109 @@ them on the JVM, with the helper's own code on a model of Android:
 ```sh
 ./scripts/check-permissions.sh          # or the names of some cases
 ```
+
+## Clipboard consent
+
+The old `clipboard_accounts` setting initializes both `clipboard` and
+`accounts` on read, including global settings. Saving writes separate
+settings. Blocking still holds the clipboard AppOp. Asking restores its
+saved mode through the existing guard. An independent Android denial stays
+in force. No per-read change affects other calls or account permissions.
+
+For an app with its own UID on user 0, run
+`bbd sandbox set com.example.app clipboard=ask`. The hook verifies the
+caller against its list, checks the user, screen lock and focus, and
+asks Android whether the caller can see a clip. On Android 14 and later,
+it also checks that both the requested and effective device are the
+default device. Supported content is one plain String of 1–512 UTF-16
+units with no sensitive marking, rich content, URI, intent or unknown
+extras. Presence probes return only a generic description. Clipboard writes
+(`setPrimaryClip` and `clearPrimaryClip`) are also gated in Ask mode: plain
+single-item text clips show a sanitized preview truncated at 512 UTF-16 units,
+sensitive clips show a redacted placeholder, and multi-item, URI, or intent
+clips show a non-text placeholder. Privileged `SET_CLIP_SOURCE` callers using
+`setPrimaryClipAsPackage` are outside the scope of this prompt.
+
+The dialog runs on a dedicated looper. It displays the app and
+requested content immediately and defaults to once. The hook allows
+two seconds for setup. Opening the dialog starts a 15-second countdown
+for the user. A tap on Allow within that time resumes the original call
+without a second deadline. A busy, denied, expired or unsupported read
+returns empty. A synchronous read can stall an app or cause an ANR on its
+main thread.
+
+Only one caller can wait for a decision. Remembered decisions for other
+apps take no waiting slot. The caller waits outside both the consent
+monitor and the system clipboard lock. A new primary clip, a change of
+the requesting installation or a reset of its Ask setting invalidates
+the question. Updating another app does not. The original read runs once
+on approval. Under the ClipboardService lock the active-owner
+check binds the approval to the previewed clip and recipient before any
+URI grant. The app receives a fresh plain-text copy and can retain it.
+
+The secure touch window covers the display without taking input focus.
+A focusable dialog would require an app waiting on its main thread to
+acknowledge a focus change. The duration controls stay in the same window.
+Screen lock, loss of foreground eligibility and Back dismiss the question.
+The optional Back callbacks use the system navigation action and leave
+input handling to Android. A callback from an earlier window cannot
+cancel its replacement. On devices missing those callbacks, use the
+on-screen buttons to answer.
+
+Allow and Deny can apply once, for 1, 5, 10, 30 or 60 minutes, or until
+revoked, tracked separately for reads and writes. Silence, dismissal and an
+unsuccessful delivery never save a grant. A remembered read answer covers later
+eligible plain text, even if the contents change. A remembered write answer
+covers later foreground clipboard writes and clears. Every allowed read still
+checks the foreground caller, unlocked device, content type, native access and
+clipboard identity. Temporary answers use elapsed time and expire on reboot.
+Repeated use never extends the deadline.
+
+When Ask is selected, including a second tap, or the app reenters Jail,
+the daemon creates a new random key. It stores this key with the app’s
+settings and publishes an `ask <uid> <key>` line in the verified list.
+Only the sandbox worker reads and saves permanent answers in `big_brother_hook/clipboard`
+under the system directory, with the uid, key, operation (`read` or `write`)
+and decision. It restores only matching keys. A late disk read cannot overwrite
+a newer decision. A changed installation or key takes priority even if the
+original request has just completed. The live hook status includes
+`clipboard_choice=<uid> <read|write> <allow|deny> <elapsed deadline in ms>`.
+Zero means until revoked. The app displays the active decisions in Jail.
+
+The hook checks the private ClipboardService methods before installation.
+Android 12 and 13 keep a clipboard per user. The hook passes the
+attribution tag through when present on Android 13. Android 14 and
+later also use a device ID. On Android 12 and 12L the hook watches writes in
+`setPrimaryClipInternalLocked`. From Android 13 it watches
+`setPrimaryClipInternalNoClassifyLocked` to include writes that skip
+classification. If the required methods are missing or incompatible,
+or the hook fails, Android handles clipboard access and Jail reports the status.
+A transient window error denies that request. Repeated display failures
+degrade the hook.
+This is an optional control. Use the default block mode for a standing denial.
+
+## Adding documents
+
+The file browser sends selected documents from the current user to the
+root of an active app's isolated storage. Up to 32 documents can be selected
+and names can be edited before confirmation. The app receives copies and
+can change, keep or share them. It receives no picker grants. Apps that only
+look in MediaStore may never find files in this directory.
+
+`bbd sandbox storage import` runs as a separate CLI with a binary stdin
+pipe. All integers are unsigned 32-bit big endian. First come version 1,
+the length of a UTF-8 JSON header (at most 16 KiB), and the header with
+`uid`, `package`, `install_id`, `name` and optional byte count `size`.
+Each block starts with its length, up to 64 KiB. A zero length and stream
+EOF complete the transfer. The CLI rejects incomplete files, unexpected
+sizes, files above 2 GiB and insufficient free space.
+
+An unnamed temporary inode in the keeper directory is closed on failure.
+The CLI verifies the live single-package installation, session, storage
+policy and generation before publishing with a single no-replace link.
+An advisory lock serializes case-insensitive checks between importers.
+The sandbox database writer reservation covers only final validation and
+publication. Content is never passed to the daemon. Filesystems lacking
+unnamed temporary files or hard links cannot import. After the final frame,
+cancellation or an interrupted reply can leave a complete copy. Check
+the refreshed listing before repeating the operation.

@@ -17,6 +17,7 @@
 package li.mercury.bigbrother.hook
 
 import android.annotation.SuppressLint
+import android.app.Application
 import android.content.res.AssetFileDescriptor
 import android.database.Cursor
 import android.net.Uri
@@ -80,7 +81,7 @@ class ProviderHook : XposedModule() {
                 return
             }
             val spool = EventSpool(directory)
-            val hooked = hookTransport(spool)
+            val hooked = hookTransport(spool, hostsContacts(param.applicationInfo.packageName, Application.getProcessName()))
             log(Log.INFO, TAG, "hooked $hooked provider entry points")
         } catch (_: Throwable) {
             log(Log.ERROR, TAG, "could not install provider hooks")
@@ -93,14 +94,16 @@ class ProviderHook : XposedModule() {
      * still attached. It is not public API, hence the reflection.
      */
     @SuppressLint("PrivateApi")
-    private fun hookTransport(spool: EventSpool): Int {
+    private fun hookTransport(spool: EventSpool, contactsProvider: Boolean): Int {
         val transport = Class.forName("android.content.ContentProvider\$Transport")
         var hooked = 0
         val errorLogged = AtomicBoolean(false)
         val onFailure = {
             if (errorLogged.compareAndSet(false, true)) log(Log.WARN, TAG, "could not record a provider call")
         }
-        for (method in HiddenApiBypass.getDeclaredMethods(transport).filterIsInstance<Method>()) {
+        val methods = HiddenApiBypass.getDeclaredMethods(transport).filterIsInstance<Method>()
+        val contacts = if (contactsProvider) ContactTransport.create(methods) else null
+        for (method in methods) {
             val hooker = when (method.name) {
                 "query" -> RecordingHooker(onFailure) { uid, uri, _, result ->
                     spool.addQuery(uid, uri, rowCount(result))
@@ -115,11 +118,23 @@ class ProviderHook : XposedModule() {
                     spool.addOpen(uid, uri, "r", filePath(result))
                 }
 
-                else -> continue
+                else -> if (contacts != null && ContactTransport.covers(method.name)) null else continue
             }
-            hook(method).intercept(hooker)
+            val handler = if (contacts == null) checkNotNull(hooker) else ScopedHooker(contacts, method.name, hooker)
+            // ContactTransport.query intentionally rethrows SecurityException,
+            // IllegalArgumentException and OperationCanceledException from the
+            // rewritten query; PASSTHROUGH prevents LSPosed from re-invoking
+            // the original unfiltered query on those caller errors.
+            val mode = if (contacts == null) {
+                XposedInterface.ExceptionMode.PROTECTIVE
+            } else {
+                XposedInterface.ExceptionMode.PASSTHROUGH
+            }
+            hook(method).setExceptionMode(mode).intercept(handler)
             hooked++
         }
+        // Never activate a partially installed transport.
+        contacts?.installed = true
         return hooked
     }
 
@@ -134,11 +149,24 @@ class ProviderHook : XposedModule() {
      * framework then fails to call it. A declared class is covered by the
      * keep rule for this package (see `consumer-rules.pro`).
      */
+    private class ScopedHooker(
+        private val contacts: ContactTransport,
+        private val operation: String,
+        private val recording: RecordingHooker?,
+    ) : XposedInterface.Hooker {
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            if (recording == null) return contacts.intercept(operation, chain)
+            return recording.record(chain) { contacts.intercept(operation, chain) }
+        }
+    }
+
     internal class RecordingHooker(
         private val onFailure: () -> Unit,
         private val onReturn: (uid: Int, uri: String, args: List<Any?>, result: Any?) -> Unit,
     ) : XposedInterface.Hooker {
-        override fun intercept(chain: XposedInterface.Chain): Any? {
+        override fun intercept(chain: XposedInterface.Chain): Any? = record(chain) { chain.proceed() }
+
+        fun record(chain: XposedInterface.Chain, proceed: () -> Any?): Any? {
             val uid = try {
                 val caller = Binder.getCallingUid()
                 if (isProviderCaller(caller, Process.myUid())) caller else -1
@@ -146,7 +174,7 @@ class ProviderHook : XposedModule() {
                 reportFailure()
                 -1
             }
-            val result = chain.proceed()
+            val result = proceed()
             if (uid == -1) return result
             try {
                 val args = chain.args
@@ -183,6 +211,9 @@ class ProviderHook : XposedModule() {
         const val SPOOL_DIR = "big_brother"
     }
 }
+
+// Android can start the shared process for blocked numbers before the contacts package is ready.
+internal fun hostsContacts(packageName: String, processName: String?): Boolean = packageName == "com.android.providers.contacts" || packageName == "com.samsung.android.providers.contacts" || processName == "android.process.acore"
 
 internal fun isProviderCaller(uid: Int, providerUid: Int): Boolean = uid != providerUid && uid % PER_USER_RANGE >= Process.FIRST_APPLICATION_UID
 

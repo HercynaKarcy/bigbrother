@@ -36,13 +36,13 @@ internal class HookInstallations(private val bootId: File) {
                 val fields = line.split(' ')
                 check(fields.size == 5)
                 val uid = fields[1].toInt()
-                val pkg = fields[2]
+                val (pkg, device, inode) = checkNotNull(SandboxOwner.parse(fields))
                 check(uid in uids && uid !in next && pkg.matches(PACKAGE))
                 val path = "/data/user_de/${uid / PER_USER_RANGE}/$pkg"
                 val fd = Os.open(path, O_PATH or OsConstants.O_NOFOLLOW or OsConstants.O_CLOEXEC, 0)
                 try {
                     val stat = Os.fstat(fd)
-                    check(OsConstants.S_ISDIR(stat.st_mode) && stat.st_uid == uid && stat.st_dev == fields[3].toLong() && stat.st_ino == fields[4].toLong())
+                    check(OsConstants.S_ISDIR(stat.st_mode) && stat.st_uid == uid && stat.st_dev == device && stat.st_ino == inode)
                     next[uid] = fd
                 } catch (e: Throwable) {
                     closeInstallationDescriptors(listOf(fd), Os::close)

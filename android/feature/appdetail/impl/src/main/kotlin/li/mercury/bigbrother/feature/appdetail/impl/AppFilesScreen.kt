@@ -60,6 +60,7 @@ import li.mercury.bigbrother.core.ui.PredictiveSearchTopBar
 import li.mercury.bigbrother.core.ui.appDisplayName
 import li.mercury.bigbrother.core.ui.appLabelStyle
 import li.mercury.bigbrother.core.ui.failureReason
+import li.mercury.bigbrother.core.ui.label
 import li.mercury.bigbrother.core.ui.openFile
 import li.mercury.bigbrother.core.ui.R as UiR
 
@@ -72,26 +73,10 @@ fun AppFilesScreen(
     viewModel: AppFilesViewModel,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val fileAccessResult = uiState.fileAccessResult
-    val failureText = (fileAccessResult as? FileAccessResult.Failed)?.let { failureReason(it.failure) }
-    val fileMissing = stringResource(R.string.open_file_missing)
-    val noFileViewer = stringResource(R.string.open_file_no_viewer)
-    LaunchedEffect(fileAccessResult) {
-        val result = when (fileAccessResult) {
-            is FileAccessResult.Granted -> openFile(context, fileAccessResult.path)
-            is FileAccessResult.Failed -> null
-            null -> return@LaunchedEffect
-        }
-        val message = when (result) {
-            OpenFileResult.OPENED -> null
-            OpenFileResult.MISSING -> fileMissing
-            OpenFileResult.NO_VIEWER -> noFileViewer
-            null -> failureText
-        }
-        if (message != null) Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-        viewModel.onFileAccessHandled(fileAccessResult)
-    }
+    FileAccessResultEffect(
+        result = uiState.fileAccessResult,
+        onConsume = viewModel::onFileAccessHandled,
+    )
     AppFilesScreen(
         state = uiState,
         uid = uid,
@@ -201,8 +186,13 @@ private fun AppFilesTopBar(
             subtitle = {
                 val app = AppSummary(uid, state.packageName, emptyMap(), 0)
                 val name = appDisplayName(app, state.appInfo)
+                val text = if (state.fromFocusedPeriod) {
+                    name + stringResource(UiR.string.dot_separator) + stringResource(state.range.label)
+                } else {
+                    name
+                }
                 Text(
-                    name,
+                    text,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = LocalTextStyle.current.appLabelStyle(name, app.packageName),

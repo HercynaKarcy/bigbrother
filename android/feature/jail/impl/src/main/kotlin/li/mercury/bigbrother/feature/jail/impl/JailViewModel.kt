@@ -36,6 +36,7 @@ import li.mercury.bigbrother.core.data.repository.AppInfoRepository
 import li.mercury.bigbrother.core.data.repository.SandboxRepository
 import li.mercury.bigbrother.core.data.toLoadFailure
 import li.mercury.bigbrother.core.model.AppInfo
+import li.mercury.bigbrother.core.model.HookScope
 import li.mercury.bigbrother.core.model.InstalledApp
 import li.mercury.bigbrother.core.model.LoadFailure
 import li.mercury.bigbrother.core.model.SandboxItem
@@ -77,6 +78,7 @@ data class JailUiState(
     val refreshing: Boolean = false,
     val failure: LoadFailure? = null,
     val message: JailMessage? = null,
+    val systemScope: HookScope = HookScope.UNKNOWN,
 )
 
 /**
@@ -111,12 +113,17 @@ class JailViewModel @Inject constructor(
     @CurrentUserId private val currentUserId: Int,
 ) : ViewModel() {
     private val load = MutableStateFlow(JailUiState())
+    private val infoRetries = MutableStateFlow(0L)
 
-    private val isolated = sandboxRepository.apps.map { apps ->
+    private val isolated = combine(sandboxRepository.apps, infoRetries) { apps, _ -> apps }.map { apps ->
         val enabled = apps?.filter { it.enabled } ?: return@map null
         // The package manager answers for this app's user. Another user's
         // copy of a package is the same app, so it gives the name and icon.
-        val infos = appInfoRepository.getAppInfo(enabled.map { it.packageName })
+        val infos = try {
+            appInfoRepository.getAppInfo(enabled.map { it.packageName })
+        } catch (_: RecordsException) {
+            emptyMap()
+        }
         enabled.map { IsolatedApp(it, infos[it.packageName], it.userId.takeIf { user -> user != currentUserId }) }.sortedByName { it.name }
     }
 
@@ -135,6 +142,7 @@ class JailViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), JailUiState())
 
     fun refresh() {
+        infoRetries.update { it + 1 }
         viewModelScope.launch {
             load.update { it.copy(refreshing = true) }
             try {

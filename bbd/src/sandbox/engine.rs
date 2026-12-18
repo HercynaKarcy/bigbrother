@@ -25,6 +25,7 @@ use bb_common::{FIRST_APPLICATION_UID, PER_USER_RANGE};
 use crate::{
     control,
     packages::{Packages, app_id_of, user_of},
+    sandbox_item::{Item, Mode},
     store::{AppOpsUndo, SandboxStore},
     sync::{lock, read, write},
 };
@@ -281,6 +282,15 @@ impl Sandbox {
         }
 
         let mut entry = build_entry(package, uid, now, before.as_ref(), owner, install_id)?;
+        let mut own = Settings::parse(&entry.settings);
+        let effective_clipboard = own.over(&self.global_read()).mode(Item::Clipboard);
+        if effective_clipboard == Mode::Ask && super::contacts::eligible(uid, &sharing) {
+            own.renew_clipboard_key()?;
+            entry.settings = own.to_text();
+        } else if own.clipboard_key().is_some() {
+            own.clear_clipboard_key();
+            entry.settings = own.to_text();
+        }
         let items = self.items(&entry);
         let previous_packages = if before
             .as_ref()

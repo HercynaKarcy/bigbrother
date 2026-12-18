@@ -35,9 +35,14 @@ use crate::sandbox_item::{Item, Mode};
 /// permissions it withholds ([`Item::withheld`]), in the order the sandbox
 /// list names them: the device identifiers (the app's own ANDROID_ID, and
 /// none of the services and providers that give identifiers), the
-/// installed apps (none but itself and the system's) and storage (no file
+/// installed apps (system, self and explicit exceptions) and storage (no file
 /// grant but those of the moment).
-pub const HOOKED: [Item; 3] = [Item::DeviceIds, Item::InstalledApps, Item::Storage];
+pub const HOOKED: [Item; 4] = [
+    Item::DeviceIds,
+    Item::InstalledApps,
+    Item::Storage,
+    Item::Clipboard,
+];
 
 /// The permission with which an app reads the advertising ID.
 const AD_ID_PERMISSION: &str = "com.google.android.gms.permission.AD_ID";
@@ -108,13 +113,14 @@ pub enum OpMode {
 }
 
 impl Item {
-    pub const ALL: [Item; 17] = [
+    pub const ALL: [Item; 18] = [
         Item::Storage,
         Item::CpuInfo,
         Item::Contacts,
         Item::Messages,
         Item::Calendar,
-        Item::ClipboardAccounts,
+        Item::Accounts,
+        Item::Clipboard,
         Item::Location,
         Item::Camera,
         Item::Microphone,
@@ -136,7 +142,8 @@ impl Item {
             Item::Contacts => "contacts",
             Item::Messages => "messages",
             Item::Calendar => "calendar",
-            Item::ClipboardAccounts => "clipboard_accounts",
+            Item::Accounts => "accounts",
+            Item::Clipboard => "clipboard",
             Item::Location => "location",
             Item::Camera => "camera",
             Item::Microphone => "microphone",
@@ -174,16 +181,15 @@ impl Item {
         Item::ALL.into_iter().find(|item| item.name() == name)
     }
 
-    /// Whether the item can be set to `mode`. Every item can be off or on;
-    /// only storage can keep user-selected photos readable; only location can
-    /// be made coarse; and only what Android itself grants while an app is in
-    /// use (location, the camera and the microphone) can be left to the app
-    /// in the foreground.
-    pub fn allows(self, mode: Mode) -> bool {
+    /// All items accept on and off. Each other mode applies only to its own items.
+    pub fn allows(self, mode: &Mode) -> bool {
         match mode {
             Mode::Off | Mode::On => true,
             Mode::Coarse => self == Item::Location,
             Mode::Foreground => matches!(self, Item::Location | Item::Camera | Item::Microphone),
+            Mode::SelectedContacts(_) => self == Item::Contacts,
+            Mode::Ask => self == Item::Clipboard,
+            Mode::Allow(_) => self == Item::InstalledApps,
             Mode::SelectedPhotos => self == Item::Storage,
         }
     }
@@ -212,9 +218,9 @@ impl Item {
                 READ_LOGS,
                 READ_DROPBOX_DATA,
             ],
-            Item::ClipboardAccounts => &["android.permission.GET_ACCOUNTS_PRIVILEGED", DUMP],
+            Item::Accounts => &["android.permission.GET_ACCOUNTS_PRIVILEGED", DUMP],
             Item::Location | Item::NotificationContent => &[DUMP, READ_LOGS, READ_DROPBOX_DATA],
-            Item::NearbyDevices => &[DUMP],
+            Item::NearbyDevices | Item::Clipboard => &[DUMP],
             // In the foreground too: none of these asks whether the app is
             // in the foreground.
             Item::Microphone => &[
@@ -270,7 +276,8 @@ impl Item {
                 "android:read_call_log",
             ],
             Item::Calendar => &["android:read_calendar", "android:write_calendar"],
-            Item::ClipboardAccounts => &["android:read_clipboard", "android:get_accounts"],
+            Item::Accounts => &["android:get_accounts"],
+            Item::Clipboard => &["android:read_clipboard"],
             Item::Location => &[
                 "android:coarse_location",
                 "android:fine_location",
@@ -331,7 +338,7 @@ pub const SPECIAL_ACCESS: [&str; 2] = [NOTIFICATION_ACCESS, SCREEN_ACCESS];
 /// The mode of some items: an app's own, or the global settings.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct Settings(BTreeMap<Item, Mode>);
+pub struct Settings(BTreeMap<Item, Mode>, #[serde(skip)] Option<String>);
 
 /// What carries out an item. Most items are only app ops; storage is app
 /// ops, mounts, and the system server hook withholding the file grants
@@ -350,7 +357,11 @@ pub enum Part {
     AppOpsUnknown,
     AndroidIdHook,
     AppListHook,
+    VisibleAppsHook,
     UriGrantsHook,
+    ContactsHook,
+    ContactsUnknown,
+    ClipboardHook,
     AdIdHook,
     PermissionsHook,
     LegacyAccessHook,
@@ -376,6 +387,10 @@ impl Part {
             Part::AppOpsUnknown => "app_ops_unknown",
             Part::AndroidIdHook => "android_id_hook",
             Part::AppListHook => "app_list_hook",
+            Part::VisibleAppsHook => "visible_apps_hook",
+            Part::ContactsHook => "contacts_hook",
+            Part::ContactsUnknown => "contacts_unknown",
+            Part::ClipboardHook => "clipboard_hook",
             Part::UriGrantsHook => "uri_grants_hook",
             Part::AdIdHook => "ad_id_hook",
             Part::PermissionsHook => "permissions_hook",
@@ -399,7 +414,10 @@ pub struct InPlace {
     pub mounts: bool,
     pub android_id_hook: bool,
     pub app_list_hook: bool,
+    pub visible_apps_hook: bool,
     pub uri_grants_hook: bool,
+    pub contacts_hook: bool,
+    pub clipboard_hook: bool,
     pub ad_id_hook: bool,
     pub permissions_hook: bool,
     /// `LegacyPermissionManagerService` refuses device identifiers and phone
@@ -470,7 +488,10 @@ impl Settings {
     /// Every item on: what a sandboxed app gets unless set otherwise.
     #[cfg(test)]
     pub fn all_on() -> Self {
-        Self(Item::ALL.into_iter().map(|item| (item, Mode::On)).collect())
+        Self(
+            Item::ALL.into_iter().map(|item| (item, Mode::On)).collect(),
+            None,
+        )
     }
 
     /// Read settings as [`Self::to_text`] writes them. What this build does
@@ -482,21 +503,56 @@ impl Settings {
             let Some((item, mode)) = pair.split_once('=') else {
                 continue;
             };
-            let (Some(item), Some(mode)) = (Item::from_name(item.trim()), parse_mode(mode.trim()))
+            // Both global rows and per-app settings used a single switch through v0.6.3.
+            if item.trim() == "clipboard_accounts" {
+                if let Some(mode @ (Mode::On | Mode::Off)) = Mode::parse(mode.trim()) {
+                    for split in [Item::Accounts, Item::Clipboard] {
+                        settings.0.entry(split).or_insert_with(|| mode.clone());
+                    }
+                }
+                continue;
+            }
+            let (Some(item), Some(mode)) = (Item::from_name(item.trim()), Mode::parse(mode.trim()))
             else {
                 continue;
             };
             // As documented above, a later build may have allowed this mode.
             let _ = settings.set(item, Some(mode));
         }
+        if !matches!(settings.get(Item::Clipboard), Some(mode) if mode != Mode::Ask) {
+            settings.1 = text
+                .split(',')
+                .find_map(|part| part.strip_prefix("ask_key="))
+                .filter(|key| key.len() == 32 && key.bytes().all(|b| b.is_ascii_hexdigit()))
+                .map(str::to_owned);
+        }
         settings
+    }
+
+    /// A choice must not outlive a return to Jail or a fresh selection of Ask,
+    /// even when the hook missed the intermediate policy while offline.
+    pub(super) fn renew_clipboard_key(&mut self) -> anyhow::Result<()> {
+        if !matches!(self.get(Item::Clipboard), Some(mode) if mode != Mode::Ask) {
+            let bytes = super::dirs::random_bytes::<16>()?;
+            self.1 = Some(format!("{:032x}", u128::from_ne_bytes(bytes)));
+        }
+        Ok(())
+    }
+
+    pub(super) fn clear_clipboard_key(&mut self) {
+        self.1 = None;
+    }
+
+    pub(super) fn clipboard_key(&self) -> Option<&str> {
+        self.1.as_deref()
     }
 
     /// `item=mode,...`, by item.
     pub fn to_text(&self) -> String {
         self.0
             .iter()
-            .map(|(item, mode)| format!("{}={}", item.name(), mode_name(*mode)))
+            .map(|(item, mode)| format!("{}={mode}", item.name()))
+            .chain(self.clipboard_key().map(|key| format!("ask_key={key}")))
             .collect::<Vec<_>>()
             .join(",")
     }
@@ -507,10 +563,16 @@ impl Settings {
         match mode {
             Some(mode) => {
                 anyhow::ensure!(
-                    item.allows(mode),
+                    item.allows(&mode),
                     "{} cannot be {}",
                     item.name(),
-                    mode_name(mode)
+                    if matches!(mode, Mode::SelectedContacts(_)) {
+                        "selected".to_owned()
+                    } else if matches!(mode, Mode::Allow(_)) {
+                        "allow".to_owned()
+                    } else {
+                        mode.to_string()
+                    }
                 );
                 self.0.insert(item, mode);
             }
@@ -518,29 +580,34 @@ impl Settings {
                 self.0.remove(&item);
             }
         }
+        if item == Item::Clipboard {
+            self.1 = None;
+        }
         Ok(())
     }
 
     /// The mode `item` has here, if it has one.
     pub fn get(&self, item: Item) -> Option<Mode> {
-        self.0.get(&item).copied()
+        self.0.get(&item).cloned()
     }
 
     /// What applies: these settings where they name an item, `global` where
     /// they do not, and the item's own default where neither names it.
     pub fn over(&self, global: &Settings) -> Settings {
-        Self(
-            Item::ALL
-                .into_iter()
-                .map(|item| {
-                    let mode = self
-                        .get(item)
-                        .or(global.get(item))
-                        .unwrap_or(item.default_mode());
-                    (item, mode)
-                })
-                .collect(),
-        )
+        let map: BTreeMap<Item, Mode> = Item::ALL
+            .into_iter()
+            .map(|item| {
+                let mode = self
+                    .get(item)
+                    .or(global.get(item))
+                    .unwrap_or(item.default_mode());
+                (item, mode)
+            })
+            .collect();
+        let clipboard_key = (map.get(&Item::Clipboard) == Some(&Mode::Ask))
+            .then(|| self.1.clone())
+            .flatten();
+        Self(map, clipboard_key)
     }
 
     /// The mode of `item` in settings that apply ([`Self::over`]).
@@ -562,7 +629,12 @@ impl Settings {
     pub fn any_held_by_a_process(&self) -> bool {
         Item::ALL
             .into_iter()
-            .any(|item| item.held_by_a_process() && self.mode(item) != Mode::Off)
+            .any(|item| self.requires_restart(item))
+    }
+
+    pub(super) fn requires_restart(&self, item: Item) -> bool {
+        item.held_by_a_process()
+            && !matches!(self.mode(item), Mode::Off | Mode::SelectedContacts(_))
     }
 
     /// Whether the app is kept from the network.
@@ -587,7 +659,10 @@ impl Settings {
     pub fn hooked(&self) -> Vec<Item> {
         HOOKED
             .into_iter()
-            .filter(|&item| self.mode(item) != Mode::Off)
+            .filter(|&item| match item {
+                Item::Clipboard => self.mode(item) == Mode::Ask,
+                _ => self.mode(item) != Mode::Off,
+            })
             .collect()
     }
 
@@ -628,7 +703,9 @@ impl Settings {
     /// The app ops `item` holds the app to in its mode here.
     fn op_targets_of(&self, item: Item) -> Vec<(&'static str, OpMode)> {
         match self.mode(item) {
-            Mode::On => item.ops().iter().map(|op| (*op, OpMode::Ignored)).collect(),
+            Mode::On | Mode::Allow(_) => {
+                item.ops().iter().map(|op| (*op, OpMode::Ignored)).collect()
+            }
             // Keep the same logical targets through a mode change so a
             // held switch is never captured as a new original. The helper
             // groups the targets by the framework's actual switch codes.
@@ -644,7 +721,7 @@ impl Settings {
                 .filter(|op| *op != SELECTED_PHOTOS_OP)
                 .map(|op| (op, OpMode::Ignored))
                 .collect(),
-            Mode::Off | Mode::Coarse => Vec::new(),
+            Mode::Off | Mode::Coarse | Mode::Ask | Mode::SelectedContacts(_) => Vec::new(),
         }
     }
 
@@ -678,31 +755,9 @@ impl Settings {
             .collect()
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = (Item, Mode)> + '_ {
-        self.0.iter().map(|(item, mode)| (*item, *mode))
+    pub fn iter(&self) -> impl Iterator<Item = (Item, &Mode)> {
+        self.0.iter().map(|(item, mode)| (*item, mode))
     }
-}
-
-pub fn mode_name(mode: Mode) -> &'static str {
-    match mode {
-        Mode::Off => "off",
-        Mode::On => "on",
-        Mode::Coarse => "coarse",
-        Mode::Foreground => "foreground",
-        Mode::SelectedPhotos => "selected_photos",
-    }
-}
-
-pub fn parse_mode(name: &str) -> Option<Mode> {
-    [
-        Mode::Off,
-        Mode::On,
-        Mode::Coarse,
-        Mode::Foreground,
-        Mode::SelectedPhotos,
-    ]
-    .into_iter()
-    .find(|mode| mode_name(*mode) == name)
 }
 
 #[cfg(test)]

@@ -126,7 +126,7 @@ pub async fn run(opts: Options<'_>) -> anyhow::Result<()> {
     let appops = AppOps::new();
     let (_helper, bridge, initial_usage) = Supervisor::start(opts.sandbox.then(|| appops.guard()));
     let permissions = PermissionUses::start(&writer, bridge.clone(), initial_usage)?;
-    let mut binder = BinderCatalog::start(&mut probes.ebpf, &writer, bridge)?;
+    let mut binder = BinderCatalog::start(&mut probes.ebpf, &writer, bridge.clone())?;
     let mut events = KernelEvents::open(&mut probes.ebpf)?;
 
     eprintln!(
@@ -145,7 +145,8 @@ pub async fn run(opts: Options<'_>) -> anyhow::Result<()> {
     );
     run_probe_selfcheck(&mut tracer, &mut events, &probes)?;
     watch_fixed_services(&mut tracer, binder.watch.as_mut());
-    let (sandbox, net_cleared) = sandbox_host::start(&opts, &mut probes, &mut tracer, appops);
+    let (sandbox, net_cleared) =
+        sandbox_host::start(&opts, &mut probes, &mut tracer, appops, bridge);
     if let Some(store) = sandbox_store.as_ref() {
         event_loop::drain_pending_net_clears(&mut tracer, store);
     }
@@ -416,7 +417,7 @@ async fn sleep_until(at: Option<std::time::Instant>) {
 async fn next_request(listener: Option<&UnixListener>) -> Option<UnixStream> {
     match listener {
         Some(listener) => match listener.accept().await {
-            Ok((stream, _)) => Some(stream),
+            Ok((stream, _)) => control::peer_authorized(&stream).then_some(stream),
             Err(_) => {
                 // An error that stays (no descriptors left) would otherwise
                 // be met again at once, and again.

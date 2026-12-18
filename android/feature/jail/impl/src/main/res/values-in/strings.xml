@@ -26,7 +26,7 @@
     <string name="jail_empty_device_title">Perangkat dan aplikasi</string>
     <string name="jail_empty_device">Android ID virtual. Hanya aplikasi sistem yang terlihat</string>
     <string name="jail_hook_missing_title">Pengidentifikasi perangkat dan daftar aplikasi tidak disembunyikan</string>
-    <string name="jail_hook_missing">Aktifkan cakupan “Kerangka kerja sistem” untuk Big Brother di LSPosed, lalu mulai ulang perangkat.</string>
+    <string name="jail_hook_missing">Aktifkan cakupan “Kerangka kerja sistem” untuk Big Brother di LSPosed atau Vector, lalu mulai ulang perangkat.</string>
     <string name="jail_gate_missing_title">Informasi penyimpanan dan prosesor tidak dapat diisolasi</string>
     <string name="jail_gate_missing">Isolasi tidak tersedia saat aplikasi dimulai.</string>
     <string name="jail_appops_missing_title">Kontak, lokasi, kamera, dan lainnya tidak terisolasi</string>
@@ -60,7 +60,6 @@
     <string name="jail_release">Akhiri isolasi</string>
     <string name="jail_records">Catatan akses</string>
     <string name="jail_section_items">Isolasi</string>
-    <string name="jail_items_summary">Item yang diaktifkan menyediakan data kosong atau virtual, atau penyimpanan terisolasi. Item yang dinonaktifkan mengikuti aturan sistem.</string>
     <string name="jail_reset">Setel ulang semua ke setelan global</string>
     <string name="jail_reset_item">Setel ulang ke setelan global (%1$s)</string>
     <plurals name="jail_more_items">
@@ -74,7 +73,7 @@
     <string name="jail_choices_hidden">Diciutkan</string>
     <string name="jail_show_choices">Tampilkan pilihan</string>
     <string name="jail_hide_choices">Sembunyikan pilihan</string>
-    <string name="jail_not_in_effect_hook">Tidak berlaku: aktifkan “Kerangka kerja sistem” di LSPosed, lalu mulai ulang perangkat</string>
+    <string name="jail_not_in_effect_hook">Tidak berlaku: aktifkan “Kerangka kerja sistem” di LSPosed atau Vector, lalu mulai ulang perangkat</string>
     <string name="jail_hook_unavailable">Pembatasan untuk “Kerangka kerja sistem” tidak tersedia</string>
     <string name="jail_hook_incompatible">Tidak didukung pada versi Android ini</string>
     <string name="jail_hook_degraded">Pembatasan berhenti berfungsi. Mulai ulang perangkat.</string>
@@ -91,16 +90,15 @@
 
     <string name="jail_settings_subtitle">Untuk aplikasi terisolasi tanpa setelannya sendiri</string>
     <string name="jail_auto_isolate">Isolasi aplikasi yang baru diinstal</string>
-    <string name="jail_auto_isolate_summary">Gunakan setelan di bawah untuk aplikasi yang dipasang nanti</string>
     <string name="jail_section_newly_isolated">Baru diisolasi</string>
     <string name="jail_auto_isolated_age">Diisolasi otomatis · %1$s</string>
     <string name="jail_summary_auto_isolate">Isolasi otomatis aktif</string>
     <string name="jail_preset_title">Preset bawaan</string>
     <string name="jail_preset_strict">Ketat</string>
-    <string name="jail_preset_balanced_summary">Mengatur kamera, mikrofon, dan lokasi ke hanya saat digunakan, media ke foto dan video terpilih, serta item lain di bawah ke terisolasi. Blokir jaringan tetap sama.</string>
-    <string name="jail_preset_balanced_summary_legacy">Mengatur kamera, mikrofon, dan lokasi ke hanya saat digunakan, serta item lain di bawah ke terisolasi. Blokir jaringan tetap sama.</string>
-    <string name="jail_preset_strict_summary">Mengatur setiap item di bawah ke bawaan paling ketat. Blokir jaringan tetap sama.</string>
-    <string name="jail_preset_custom_summary">Pilihan kustom. Pilih preset untuk mengatur ulang semua item di bawah.</string>
+    <string name="jail_preset_balanced_summary">Kamera, mikrofon, dan lokasi hanya saat digunakan; media terpilih; lainnya diisolasi.</string>
+    <string name="jail_preset_balanced_summary_legacy">Kamera, mikrofon, dan lokasi hanya saat digunakan; lainnya diisolasi.</string>
+    <string name="jail_preset_strict_summary">Mengisolasi semua item di bawah. Blokir jaringan tetap.</string>
+    <string name="jail_preset_custom_summary">Pilihan kustom.</string>
     <string name="jail_section_status">Status</string>
     <string name="jail_status_title">Komponen</string>
     <string name="jail_status_ok">Isolasi penyimpanan, hook “Kerangka kerja sistem”, dan pemfilteran jaringan berlaku</string>
@@ -131,17 +129,56 @@
     <string name="jail_cancel">Batalkan</string>
 
     <string name="jail_item_storage_on">Penyimpanan terisolasi</string>
-    <string name="jail_item_storage_on_detail">Aplikasi memiliki penyimpanan terpisah yang awalnya kosong. File yang disimpan tetap berada di sana. Foto, download, dan dokumen asli tidak terlihat. File yang dipilih lewat pemilih file sistem hanya dapat diakses untuk penggunaan tersebut.</string>
+    <string name="jail_item_storage_on_detail">Penyimpanan terisolasi sendiri. File asli disembunyikan kecuali dipilih lewat pemilih sistem.</string>
     <string name="jail_item_cpu_info_on">Model chip disembunyikan</string>
     <string name="jail_item_cpu_info_on_detail">Jumlah inti dan set instruksi tetap ada; model chip dan pengidentifikasi lainnya dihapus.</string>
     <string name="jail_item_contacts_on">Daftar kosong</string>
     <string name="jail_item_contacts_on_detail">Izin tampak diberikan, tetapi kueri kontak tidak mengembalikan data.</string>
+    <string name="jail_contacts_selected">Hanya kontak yang dipilih</string>
+    <string name="jail_contacts_detail">Hanya izinkan membaca nama, nomor telepon, dan alamat email yang dipilih.</string>
+    <string name="jail_contacts_inactive">Filter kontak tidak aktif. Izin Android berlaku.</string>
+    <string name="jail_contacts_unknown">Filter kontak tidak dapat diverifikasi.</string>
+    <string name="jail_contacts_enable">Di Vector atau LSPosed, aktifkan Penyimpanan Kontak untuk Big Brother, lalu mulai ulang perangkat.</string>
+    <string name="jail_contacts_restart">Penyimpanan Kontak sudah dipilih. Mulai ulang perangkat untuk memuat modul.</string>
+    <string name="jail_contacts_check_scope">Periksa apakah Penyimpanan Kontak dipilih untuk Big Brother di Vector atau LSPosed.</string>
+    <string name="jail_contacts_primary">Hanya pengguna utama yang dapat memilih kontak untuk aplikasinya.</string>
+    <string name="jail_contacts_manage_global">Kelola daftar global</string>
+    <string name="jail_contacts_customize">Sesuaikan untuk aplikasi ini</string>
+    <string name="jail_contacts_manage">Kelola kontak</string>
+    <string name="jail_contacts_preview">Pratinjau</string>
+    <string name="jail_contacts_edit">Edit</string>
+    <string name="jail_contacts_replace">Hapus pilihan kontak?</string>
+    <string name="jail_contacts_preset">Aplikasi yang mengikuti setelan global akan melihat daftar kosong. Daftar masing-masing aplikasi tidak berubah.</string>
+    <string name="jail_contacts_title">Pilih kontak</string>
+    <string name="jail_contacts_search">Cari kontak</string>
+    <string name="jail_contacts_clear">Hapus pilihan</string>
+    <string name="jail_contacts_clear_question">Batalkan pilihan semua kolom?</string>
+    <string name="jail_contacts_remove">Hapus kolom yang tidak tersedia</string>
+    <string name="jail_contacts_empty">Tidak ada kontak yang cocok</string>
+    <string name="jail_contacts_limit">%1$d dari %2$d kolom</string>
+    <string name="jail_contacts_progress">%1$d dari %2$d dipilih</string>
+    <string name="jail_contacts_expand">Tampilkan detail kontak</string>
+    <string name="jail_contacts_collapse">Sembunyikan detail kontak</string>
+    <string name="jail_contacts_name">Nama</string>
+    <string name="jail_contacts_phone">Nomor telepon</string>
+    <string name="jail_contacts_email">Alamat email</string>
+    <string name="jail_contacts_none">Belum ada detail kontak yang dipilih.</string>
+    <string name="jail_contacts_preview_detail">Detail yang dipilih hanya dapat dibaca. Aplikasi tetap memerlukan izin Kontak Android.</string>
+    <plurals name="jail_contacts_summary">
+        <item quantity="other">%1$d kolom dipilih · Hanya baca</item>
+    </plurals>
+    <plurals name="jail_contacts_count">
+        <item quantity="other">%1$d kontak dipilih</item>
+    </plurals>
+    <plurals name="jail_contacts_missing">
+        <item quantity="other">%1$d kolom yang diubah atau dihapus tidak akan dibagikan.</item>
+    </plurals>
+    <string name="jail_replace_both">Hapus pilihan kontak dan aplikasi yang terlihat?</string>
     <string name="jail_item_messages_on">Daftar kosong</string>
     <string name="jail_item_messages_on_detail">Izin tampak diberikan, tetapi kueri pesan dan log panggilan tidak mengembalikan data.</string>
     <string name="jail_item_calendar_on">Kalender kosong</string>
     <string name="jail_item_calendar_on_detail">Izin tampak diberikan, tetapi kueri kalender tidak mengembalikan data.</string>
-    <string name="jail_item_clipboard_accounts_on">Kosong</string>
-    <string name="jail_item_clipboard_accounts_on_detail">Papan klip dan daftar akun kosong.</string>
+    <string name="jail_item_clipboard_on">Kosong</string>
     <string name="jail_item_location_on">Tidak ada lokasi</string>
     <string name="jail_item_location_on_detail">Izin tampak diberikan, tetapi lokasi tidak tersedia.</string>
     <string name="jail_item_camera_on">Tidak tersedia</string>
@@ -152,8 +189,29 @@
     <string name="jail_item_body_sensors_on_detail">Detak jantung, jumlah langkah, dan aktivitas fisik tidak tersedia.</string>
     <string name="jail_item_device_ids_on">ID virtual</string>
     <string name="jail_item_device_ids_on_detail">Aplikasi mendapat Android ID virtual tetap untuk dirinya sendiri. ID iklan, nomor telepon, dan status telepon tidak dapat dibaca.</string>
-    <string name="jail_item_installed_apps_on">Hanya aplikasi sistem</string>
+    <string name="jail_item_installed_apps_on">Hanya aplikasi sistem dan aplikasi itu sendiri</string>
     <string name="jail_item_installed_apps_on_detail">Daftar aplikasi terinstal hanya menampilkan aplikasi sistem dan aplikasi itu sendiri. Statistik penggunaan tidak dapat dibaca.</string>
+    <string name="jail_visible_count">Aplikasi sistem dan aplikasi itu sendiri + %1$d</string>
+    <string name="jail_visible_unavailable_hook">Pengecualian tidak aktif. Hanya aplikasi sistem dan aplikasi itu sendiri yang terlihat.</string>
+    <string name="jail_visible_detail">Daftar juga mencakup aplikasi pilihan yang diizinkan Android untuk dilihat. Statistik penggunaan tetap diblokir.</string>
+    <string name="jail_visible_off">Ditentukan Android</string>
+    <string name="jail_visible_off_detail">Aktifkan isolasi untuk memilih aplikasi yang terlihat.</string>
+    <string name="jail_visible_extra">Aplikasi tambahan · %1$d</string>
+    <string name="jail_visible_reset">Setel ulang ke setelan global</string>
+    <string name="jail_visible_inherited">Mengikuti setelan global</string>
+    <string name="jail_visible_global">Aplikasi dengan setelan global juga dapat melihat</string>
+    <string name="jail_visible_caller">Izinkan %1$s juga melihat</string>
+    <string name="jail_visible_customize">Sesuaikan aplikasi terlihat</string>
+    <string name="jail_visible_choose">Pilih aplikasi terlihat</string>
+    <string name="jail_visible_edit">Kelola aplikasi terlihat</string>
+    <string name="jail_visible_picker">Aplikasi terlihat</string>
+    <string name="jail_visible_save">Simpan</string>
+    <string name="jail_visible_selected">Dipilih (%1$d)</string>
+    <string name="jail_visible_empty">Tidak ada yang cocok</string>
+    <string name="jail_visible_unavailable">Tidak tersedia atau tersembunyi di profil ini</string>
+    <string name="jail_visible_invalid">Pilihan tidak valid atau terlalu banyak. Hapus beberapa aplikasi.</string>
+    <string name="jail_visible_discard">Batalkan perubahan?</string>
+    <string name="jail_visible_replace">Lanjutkan dan hapus pilihan aplikasi terlihat saat ini?</string>
     <string name="jail_item_nearby_devices_on">Tidak ada yang ditemukan</string>
     <string name="jail_item_nearby_devices_on_detail">Pemindaian Bluetooth dan Wi-Fi tidak menghasilkan apa pun.</string>
     <string name="jail_item_notification_content_on">Tidak ada akses</string>
@@ -277,10 +335,10 @@
         <item quantity="other">%1$d lagi</item>
     </plurals>
     <string name="jail_net_shared">Domain ini berbagi alamat dengan %1$s. Pemblokiran juga berlaku untuk domain tersebut.</string>
-    <string name="jail_net_own_resolver">Aturan tidak memengaruhi koneksi yang namanya diresolusi sendiri oleh aplikasi. Koneksi itu tercantum di Alamat IP dan bisa diblokir di sana.</string>
+    <string name="jail_net_own_resolver">Koneksi DNS sendiri tidak terblokir di sini; blokir di bagian Alamat IP.</string>
 
     <string name="jail_net_add_title">Blokir domain atau alamat</string>
-    <string name="jail_net_add_label">Domain, alamat IP atau alamat:port</string>
+    <string name="jail_net_add_label">Domain atau alamat IP</string>
     <string name="jail_net_add_supporting">Aturan untuk domain juga berlaku bagi subdomainnya.</string>
     <string name="jail_net_add_invalid">Bukan nama domain atau alamat IP</string>
 
@@ -349,5 +407,35 @@
     </plurals>
     <plurals name="jail_storage_released_apps">
         <item quantity="other">%1$d aplikasi</item>
+    </plurals>
+    <string name="jail_item_clipboard_on_detail">Papan klip tampak kosong.</string>
+    <string name="jail_item_accounts_on_detail">Daftar akun tampak kosong.</string>
+    <string name="jail_mode_ask">Selalu tanya</string>
+    <string name="jail_ask_unavailable">Tidak dapat bertanya. Aturan Android berlaku.</string>
+    <string name="jail_add_files">Tambahkan file</string>
+    <string name="jail_import_to">Salin ke %1$s (%2$s)?</string>
+    <string name="jail_import_notice">Aplikasi dapat menyimpan atau membagikan salinan. File disalin ke direktori utama penyimpanan terisolasi. File yang ada tetap disimpan.</string>
+    <string name="jail_import_name">Nama file</string>
+    <string name="jail_import_invalid">Gunakan nama yang valid dan file hingga 2 GiB.</string>
+    <string name="jail_import_copy">Salin</string>
+    <string name="jail_import_cancel">Batal</string>
+    <string name="jail_import_busy">Menyalin file</string>
+    <string name="jail_import_outcome">Hasil impor</string>
+    <string name="jail_import_copied">Disalin</string>
+    <string name="jail_import_exists">Sudah ada</string>
+    <string name="jail_import_uncertain">Periksa daftar file</string>
+    <string name="jail_import_done">Selesai</string>
+    <string name="jail_mode_ask_detail">Tanya sebelum membaca atau menulis papan klip. Tanpa jawaban, permintaan ditolak.</string>
+    <string name="jail_clipboard_timed_allow">Diizinkan sementara</string>
+    <string name="jail_clipboard_timed_deny">Ditolak sementara</string>
+    <string name="jail_clipboard_always_allow">Selalu izinkan</string>
+    <string name="jail_clipboard_always_deny">Selalu tolak</string>
+    <string name="jail_clipboard_read_status">Baca: %1$s</string>
+    <string name="jail_clipboard_write_status">Tulis: %1$s</string>
+    <string name="jail_clipboard_saved_title">Pilihan tersimpan</string>
+    <string name="jail_clipboard_clear_all">Hapus semua</string>
+    <string name="jail_clipboard_clear_choice">Hapus pilihan tersimpan</string>
+    <plurals name="jail_clipboard_saved_count">
+        <item quantity="other">%1$d tersimpan</item>
     </plurals>
 </resources>

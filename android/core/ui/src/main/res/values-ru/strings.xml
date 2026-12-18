@@ -74,6 +74,7 @@
     <string name="topic_enabled_services_title">Включенные методы ввода и службы доступности</string>
     <string name="topic_sensors_title">Датчики</string>
     <string name="topic_android_id_title">Android ID</string>
+    <string name="topic_drm_id_title">Идентификатор устройства DRM</string>
     <string name="topic_device_name_title">Имя устройства</string>
     <string name="topic_camera_title">Камера</string>
     <string name="topic_microphone_title">Микрофон</string>
@@ -247,7 +248,8 @@
     <string name="jail_item_contacts">Контакты</string>
     <string name="jail_item_messages">Сообщения и список вызовов</string>
     <string name="jail_item_calendar">Календарь</string>
-    <string name="jail_item_clipboard_accounts">Буфер обмена и аккаунты</string>
+    <string name="jail_item_clipboard">Буфер обмена</string>
+    <string name="jail_item_accounts">Аккаунты</string>
     <string name="jail_item_location">Местоположение</string>
     <string name="jail_item_camera">Камера</string>
     <string name="jail_item_microphone">Микрофон</string>
@@ -268,4 +270,9 @@
     <string name="jail_mode_selected_photos">Выбранные фото и видео</string>
     <string name="jail_summary_no_network">Нет сети</string>
     <string name="jail_summary_recording">Идёт запись соединений</string>
+    <string name="scopes_missing">Не выбрано областей · %1$d</string>
+    <string name="scopes_restart">Перезагрузите устройство</string>
+    <string name="scopes_unknown">Не удалось проверить область действия</string>
+    <string name="scopes_selected">Выбраны все области</string>
+    <string name="scopes_hide">Скрыть напоминание</string>
 </resources>

@@ -74,6 +74,7 @@
     <string name="topic_enabled_services_title">Các phương thức nhập liệu và dịch vụ trợ năng đã được kích hoạt</string>
     <string name="topic_sensors_title">Cảm biến</string>
     <string name="topic_android_id_title">Android ID</string>
+    <string name="topic_drm_id_title">ID thiết bị DRM</string>
     <string name="topic_device_name_title">Tên thiết bị</string>
     <string name="topic_camera_title">Camera</string>
     <string name="topic_microphone_title">Micrô</string>
@@ -221,7 +222,8 @@
     <string name="jail_item_contacts">Danh bạ</string>
     <string name="jail_item_messages">Tin nhắn và nhật ký cuộc gọi</string>
     <string name="jail_item_calendar">Lịch</string>
-    <string name="jail_item_clipboard_accounts">Bảng nhớ tạm và tài khoản</string>
+    <string name="jail_item_clipboard">Bảng nhớ tạm</string>
+    <string name="jail_item_accounts">Tài khoản</string>
     <string name="jail_item_location">Vị trí</string>
     <string name="jail_item_camera">Camera</string>
     <string name="jail_item_microphone">Micrô</string>
@@ -242,4 +244,9 @@
     <string name="jail_mode_selected_photos">Ảnh và video đã chọn</string>
     <string name="jail_summary_no_network">Không có mạng</string>
     <string name="jail_summary_recording">Đang ghi nhật ký kết nối</string>
+    <string name="scopes_missing">Phạm vi chưa chọn · %1$d</string>
+    <string name="scopes_restart">Khởi động lại thiết bị</string>
+    <string name="scopes_unknown">Không thể kiểm tra phạm vi</string>
+    <string name="scopes_selected">Đã chọn tất cả phạm vi</string>
+    <string name="scopes_hide">Ẩn lời nhắc</string>
 </resources>

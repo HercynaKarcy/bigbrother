@@ -26,7 +26,7 @@
     <string name="jail_empty_device_title">Appareil et applications</string>
     <string name="jail_empty_device">Android ID virtuel. Seules les applications système sont visibles</string>
     <string name="jail_hook_missing_title">Les identifiants des appareils et la liste des applications ne sont pas masqués</string>
-    <string name="jail_hook_missing">Dans LSPosed, activez la portée « Cadre du sous-système » pour Big Brother, puis redémarrez l’appareil.</string>
+    <string name="jail_hook_missing">Dans LSPosed ou Vector, activez la portée « Cadre du sous-système » pour Big Brother, puis redémarrez l’appareil.</string>
     <string name="jail_gate_missing_title">Les informations sur le stockage et le processeur ne peuvent pas être isolées</string>
     <string name="jail_gate_missing">L\'isolement n\'est pas disponible au démarrage des applications.</string>
     <string name="jail_appops_missing_title">Les contacts, l\'emplacement, la caméra et plus ne sont pas isolés</string>
@@ -68,7 +68,6 @@
     <string name="jail_release">Lever l’isolement</string>
     <string name="jail_records">Journal des accès</string>
     <string name="jail_section_items">Isolement</string>
-    <string name="jail_items_summary">Les options activées fournissent des données vides ou virtuelles, ou un stockage isolé. Les options désactivées suivent les règles du système.</string>
     <string name="jail_reset">Tout rétablir sur les paramètres globaux</string>
     <string name="jail_reset_item">Rétablir le paramètre global (%1$s)</string>
     <plurals name="jail_more_items">
@@ -84,7 +83,7 @@
     <string name="jail_choices_hidden">Réduit</string>
     <string name="jail_show_choices">Afficher les choix</string>
     <string name="jail_hide_choices">Masquer les choix</string>
-    <string name="jail_not_in_effect_hook">Sans effet : activez « Cadre du sous-système » dans LSPosed et redémarrez</string>
+    <string name="jail_not_in_effect_hook">Sans effet : activez « Cadre du sous-système » dans LSPosed ou Vector et redémarrez</string>
     <string name="jail_hook_unavailable">Restrictions de « Cadre du sous-système » indisponibles</string>
     <string name="jail_hook_incompatible">Non pris en charge sur cette version Android</string>
     <string name="jail_hook_degraded">Les restrictions ne fonctionnent plus. Redémarrez l’appareil.</string>
@@ -101,16 +100,15 @@
 
     <string name="jail_settings_subtitle">Pour les applications isolées sans leur propre paramètre</string>
     <string name="jail_auto_isolate">Isoler les applications nouvellement installées</string>
-    <string name="jail_auto_isolate_summary">Utilisez les paramètres ci-dessous pour les futures installations</string>
     <string name="jail_section_newly_isolated">Récemment isolées</string>
     <string name="jail_auto_isolated_age">Isolée automatiquement · %1$s</string>
     <string name="jail_summary_auto_isolate">Isolation auto activée</string>
     <string name="jail_preset_title">Préréglage par défaut</string>
     <string name="jail_preset_strict">Strict</string>
-    <string name="jail_preset_balanced_summary">Règle l\'appareil photo, le micro et la position sur l\'utilisation active, les médias sur les photos et vidéos sélectionnées et les autres éléments ci-dessous sur isolés. « Bloquer le réseau » reste inchangé.</string>
-    <string name="jail_preset_balanced_summary_legacy">Règle l\'appareil photo, le micro et la position sur l\'utilisation active et les autres éléments ci-dessous sur isolés. « Bloquer le réseau » reste inchangé.</string>
-    <string name="jail_preset_strict_summary">Règle chaque élément ci-dessous sur sa valeur par défaut la plus stricte. « Bloquer le réseau » reste inchangé.</string>
-    <string name="jail_preset_custom_summary">Sélection personnalisée. Choisissez un préréglage pour réinitialiser tous les éléments ci-dessous.</string>
+    <string name="jail_preset_balanced_summary">Appareil photo, micro et position en cours d\'utilisation ; médias sélectionnés ; reste isolé.</string>
+    <string name="jail_preset_balanced_summary_legacy">Appareil photo, micro et position en cours d\'utilisation ; reste isolé.</string>
+    <string name="jail_preset_strict_summary">Isole tout ci-dessous. « Bloquer le réseau » reste inchangé.</string>
+    <string name="jail_preset_custom_summary">Sélection personnalisée.</string>
     <string name="jail_section_status">Statut</string>
     <string name="jail_status_title">Composants</string>
     <string name="jail_status_ok">L’isolement du stockage, le hook de « Cadre du sous-système » et le filtrage réseau sont en vigueur</string>
@@ -151,17 +149,62 @@
     <string name="jail_cancel">Annuler</string>
 
     <string name="jail_item_storage_on">Stockage isolé</string>
-    <string name="jail_item_storage_on_detail">L’application dispose d’un espace de stockage distinct, vide au départ. Les fichiers qu’elle enregistre y restent. Les photos, téléchargements et documents réels sont invisibles. Un fichier choisi dans le sélecteur du système n’est accessible que pour cette utilisation.</string>
+    <string name="jail_item_storage_on_detail">Stockage isolé dédié. Les vrais fichiers sont masqués sauf ceux choisis via le sélecteur système.</string>
     <string name="jail_item_cpu_info_on">Modèle de puce masqué</string>
     <string name="jail_item_cpu_info_on_detail">Le nombre de cœurs et le jeu d’instructions restent ; le modèle de puce et les autres identifiants sont supprimés.</string>
     <string name="jail_item_contacts_on">Liste vide</string>
     <string name="jail_item_contacts_on_detail">L’autorisation est affichée comme accordée, mais les requêtes de contacts ne renvoient aucune donnée.</string>
+    <string name="jail_contacts_selected">Contacts sélectionnés uniquement</string>
+    <string name="jail_contacts_detail">Autoriser uniquement la lecture des noms, numéros et adresses e-mail sélectionnés.</string>
+    <string name="jail_contacts_inactive">Le filtrage des contacts est inactif. Les autorisations Android s’appliquent.</string>
+    <string name="jail_contacts_unknown">Impossible de vérifier le filtrage des contacts.</string>
+    <string name="jail_contacts_enable">Dans Vector ou LSPosed, activez « Stockage des contacts » pour Big Brother, puis redémarrez l’appareil.</string>
+    <string name="jail_contacts_restart">« Stockage des contacts » est sélectionné. Redémarrez l’appareil pour charger le module.</string>
+    <string name="jail_contacts_check_scope">Vérifiez si « Stockage des contacts » est sélectionné pour Big Brother dans Vector ou LSPosed.</string>
+    <string name="jail_contacts_primary">Seul l’utilisateur principal peut sélectionner des contacts pour ses applications.</string>
+    <string name="jail_contacts_manage_global">Gérer la liste globale</string>
+    <string name="jail_contacts_customize">Personnaliser pour cette appli</string>
+    <string name="jail_contacts_manage">Gérer les contacts</string>
+    <string name="jail_contacts_preview">Aperçu</string>
+    <string name="jail_contacts_edit">Modifier</string>
+    <string name="jail_contacts_replace">Effacer la sélection de contacts ?</string>
+    <string name="jail_contacts_preset">Les applis qui suivent le réglage global verront une liste vide. Les listes individuelles seront conservées.</string>
+    <string name="jail_contacts_title">Choisir des contacts</string>
+    <string name="jail_contacts_search">Rechercher des contacts</string>
+    <string name="jail_contacts_clear">Effacer</string>
+    <string name="jail_contacts_clear_question">Désélectionner tous les champs ?</string>
+    <string name="jail_contacts_remove">Retirer les champs indisponibles</string>
+    <string name="jail_contacts_empty">Aucun contact correspondant</string>
+    <string name="jail_contacts_limit">Champs (%1$d/%2$d)</string>
+    <string name="jail_contacts_progress">Sélection (%1$d/%2$d)</string>
+    <string name="jail_contacts_expand">Afficher les coordonnées</string>
+    <string name="jail_contacts_collapse">Masquer les coordonnées</string>
+    <string name="jail_contacts_name">Nom</string>
+    <string name="jail_contacts_phone">Numéro de téléphone</string>
+    <string name="jail_contacts_email">Adresse e-mail</string>
+    <string name="jail_contacts_none">Aucune coordonnée sélectionnée.</string>
+    <string name="jail_contacts_preview_detail">Les données sont en lecture seule. Les applis ont toujours besoin de l’autorisation Contacts d’Android.</string>
+    <plurals name="jail_contacts_summary">
+        <item quantity="one">%1$d champ sélectionné · Lecture seule</item>
+        <item quantity="many">%1$d champs sélectionnés · Lecture seule</item>
+        <item quantity="other">%1$d champs sélectionnés · Lecture seule</item>
+    </plurals>
+    <plurals name="jail_contacts_count">
+        <item quantity="one">%1$d contact sélectionné</item>
+        <item quantity="many">%1$d contacts sélectionnés</item>
+        <item quantity="other">%1$d contacts sélectionnés</item>
+    </plurals>
+    <plurals name="jail_contacts_missing">
+        <item quantity="one">%1$d champ a été modifié ou supprimé et ne sera pas partagé.</item>
+        <item quantity="many">%1$d champs ont été modifiés ou supprimés et ne seront pas partagés.</item>
+        <item quantity="other">%1$d champs ont été modifiés ou supprimés et ne seront pas partagés.</item>
+    </plurals>
+    <string name="jail_replace_both">Effacer la sélection de contacts et d’applis visibles ?</string>
     <string name="jail_item_messages_on">Liste vide</string>
     <string name="jail_item_messages_on_detail">L’autorisation est affichée comme accordée, mais les requêtes de messages et de journaux d’appels ne renvoient aucune donnée.</string>
     <string name="jail_item_calendar_on">Calendrier vide</string>
     <string name="jail_item_calendar_on_detail">L’autorisation est affichée comme accordée, mais les requêtes d’agenda ne renvoient aucune donnée.</string>
-    <string name="jail_item_clipboard_accounts_on">Vide</string>
-    <string name="jail_item_clipboard_accounts_on_detail">Le presse-papiers et la liste des comptes sont vides.</string>
+    <string name="jail_item_clipboard_on">Vide</string>
     <string name="jail_item_location_on">Aucune position</string>
     <string name="jail_item_location_on_detail">L’autorisation est affichée comme accordée, mais aucune position n’est disponible.</string>
     <string name="jail_item_camera_on">Indisponible</string>
@@ -172,8 +215,29 @@
     <string name="jail_item_body_sensors_on_detail">La fréquence cardiaque, les pas et l\'activité physique ne sont pas disponibles.</string>
     <string name="jail_item_device_ids_on">ID virtuel</string>
     <string name="jail_item_device_ids_on_detail">L’application reçoit son propre Android ID virtuel et stable. L’identifiant publicitaire, le numéro et l’état du téléphone ne peuvent pas être lus.</string>
-    <string name="jail_item_installed_apps_on">Applications système uniquement</string>
+    <string name="jail_item_installed_apps_on">Uniquement les applis système et elle-même</string>
     <string name="jail_item_installed_apps_on_detail">La liste des applications installées montre uniquement les applications système et l’application isolée elle-même. Les statistiques d’utilisation sont illisibles.</string>
+    <string name="jail_visible_count">Applis système et elle-même + %1$d</string>
+    <string name="jail_visible_unavailable_hook">Les exceptions sont inactives. Seules les applications système et l’application elle-même sont visibles.</string>
+    <string name="jail_visible_detail">La liste inclut aussi les applications sélectionnées qu’Android autorise à voir. Les statistiques d’utilisation restent bloquées.</string>
+    <string name="jail_visible_off">Android décide</string>
+    <string name="jail_visible_off_detail">Activez l’isolation pour choisir les applis visibles.</string>
+    <string name="jail_visible_extra">Applis en plus · %1$d</string>
+    <string name="jail_visible_reset">Rétablir le paramètre global</string>
+    <string name="jail_visible_inherited">Suit les réglages globaux</string>
+    <string name="jail_visible_global">Les applis suivant les réglages globaux voient aussi</string>
+    <string name="jail_visible_caller">Autoriser %1$s à voir aussi</string>
+    <string name="jail_visible_customize">Personnaliser la visibilité</string>
+    <string name="jail_visible_choose">Choisir les applis visibles</string>
+    <string name="jail_visible_edit">Gérer les applis visibles</string>
+    <string name="jail_visible_picker">Applis visibles</string>
+    <string name="jail_visible_save">Enregistrer</string>
+    <string name="jail_visible_selected">Sélection (%1$d)</string>
+    <string name="jail_visible_empty">Aucune appli correspondante</string>
+    <string name="jail_visible_unavailable">Indisponible ou masquée dans ce profil</string>
+    <string name="jail_visible_invalid">Sélection non valide ou trop longue. Retirez des applis.</string>
+    <string name="jail_visible_discard">Ignorer les modifications ?</string>
+    <string name="jail_visible_replace">Continuer et effacer la sélection actuelle des applis visibles ?</string>
     <string name="jail_item_nearby_devices_on">Aucun trouvé</string>
     <string name="jail_item_nearby_devices_on_detail">Les analyses Bluetooth et Wi-Fi ne renvoient rien.</string>
     <string name="jail_item_notification_content_on">Pas d\'accès</string>
@@ -316,10 +380,10 @@
         <item quantity="other">%1$d de plus</item>
     </plurals>
     <string name="jail_net_shared">Ce domaine partage ses adresses avec %1$s. Ces domaines seront également bloqués.</string>
-    <string name="jail_net_own_resolver">La règle ne s’applique pas aux connexions dont l’application résout elle-même le nom. Ces connexions figurent dans « Adresses IP », où elles peuvent être bloquées.</string>
+    <string name="jail_net_own_resolver">Les connexions à DNS propre ne sont pas bloquées ici ; bloquez-les sous « Adresses IP ».</string>
 
     <string name="jail_net_add_title">Bloquer un domaine ou une adresse</string>
-    <string name="jail_net_add_label">Domaine, adresse IP ou adresse : port</string>
+    <string name="jail_net_add_label">Domaine ou adresse IP</string>
     <string name="jail_net_add_supporting">Une règle de domaine s’applique aussi à ses sous-domaines.</string>
     <string name="jail_net_add_invalid">Ni un domaine ni une adresse IP</string>
 
@@ -414,5 +478,37 @@
         <item quantity="one">%1$d application</item>
         <item quantity="many">%1$d applications</item>
         <item quantity="other">%1$d applications</item>
+    </plurals>
+    <string name="jail_item_clipboard_on_detail">Le presse-papiers semble vide.</string>
+    <string name="jail_item_accounts_on_detail">La liste des comptes semble vide.</string>
+    <string name="jail_mode_ask">Toujours demander</string>
+    <string name="jail_ask_unavailable">Demande indisponible. Android décide.</string>
+    <string name="jail_add_files">Ajouter des fichiers</string>
+    <string name="jail_import_to">Copier vers %1$s (%2$s) ?</string>
+    <string name="jail_import_notice">L’appli peut conserver ou partager les copies. Les fichiers sont copiés à la racine du stockage isolé. Les fichiers existants sont conservés.</string>
+    <string name="jail_import_name">Nom du fichier</string>
+    <string name="jail_import_invalid">Utilisez des noms valides et des fichiers de 2 Gio maximum.</string>
+    <string name="jail_import_copy">Copier</string>
+    <string name="jail_import_cancel">Annuler</string>
+    <string name="jail_import_busy">Copie des fichiers</string>
+    <string name="jail_import_outcome">Résultat de l’importation</string>
+    <string name="jail_import_copied">Copié</string>
+    <string name="jail_import_exists">Existe déjà</string>
+    <string name="jail_import_uncertain">Vérifiez la liste des fichiers</string>
+    <string name="jail_import_done">Terminé</string>
+    <string name="jail_mode_ask_detail">Demande avant de lire ou d\'écrire dans le presse-papiers. Sans réponse, la demande est refusée.</string>
+    <string name="jail_clipboard_timed_allow">Autorisé temporairement</string>
+    <string name="jail_clipboard_timed_deny">Refusé temporairement</string>
+    <string name="jail_clipboard_always_allow">Toujours autoriser</string>
+    <string name="jail_clipboard_always_deny">Toujours refuser</string>
+    <string name="jail_clipboard_read_status">Lecture : %1$s</string>
+    <string name="jail_clipboard_write_status">Écriture : %1$s</string>
+    <string name="jail_clipboard_saved_title">Choix enregistrés</string>
+    <string name="jail_clipboard_clear_all">Tout effacer</string>
+    <string name="jail_clipboard_clear_choice">Effacer le choix enregistré</string>
+    <plurals name="jail_clipboard_saved_count">
+        <item quantity="one">%1$d enregistré</item>
+        <item quantity="many">%1$d enregistrés</item>
+        <item quantity="other">%1$d enregistrés</item>
     </plurals>
 </resources>

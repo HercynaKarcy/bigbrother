@@ -16,6 +16,7 @@
 
 package li.mercury.bigbrother.core.data.bbd
 
+import li.mercury.bigbrother.core.model.ClipboardDecision
 import li.mercury.bigbrother.core.model.SandboxHookState
 import li.mercury.bigbrother.core.model.SandboxItem
 import li.mercury.bigbrother.core.model.SandboxMode
@@ -45,6 +46,8 @@ internal data class BbdSandboxedApp(
     val hookHealth: Map<SandboxPart, SandboxHookState> = emptyMap(),
     val installId: String = "",
     val autoIsolatedAt: Long? = null,
+    val clipboardDecision: ClipboardDecision? = null,
+    val clipboardWriteDecision: ClipboardDecision? = null,
 )
 
 internal fun BbdSandboxedApp.asExternalModel(): SandboxedApp = SandboxedApp(
@@ -62,6 +65,8 @@ internal fun BbdSandboxedApp.asExternalModel(): SandboxedApp = SandboxedApp(
     hookHealth = hookHealth,
     installId = installId,
     autoIsolatedAt = autoIsolatedAt,
+    clipboardDecision = clipboardDecision,
+    clipboardWriteDecision = clipboardWriteDecision,
 )
 
 internal data class BbdSandboxStatus(

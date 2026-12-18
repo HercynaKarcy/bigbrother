@@ -74,6 +74,7 @@
     <string name="topic_enabled_services_title">Etkin giriş yöntemleri ve erişilebilirlik hizmetleri</string>
     <string name="topic_sensors_title">Sensörler</string>
     <string name="topic_android_id_title">Android ID</string>
+    <string name="topic_drm_id_title">DRM cihaz kimliği</string>
     <string name="topic_device_name_title">Cihaz adı</string>
     <string name="topic_camera_title">Kamera</string>
     <string name="topic_microphone_title">Mikrofon</string>
@@ -229,7 +230,8 @@
     <string name="jail_item_contacts">Kişiler</string>
     <string name="jail_item_messages">Mesajlar ve arama kayıtları</string>
     <string name="jail_item_calendar">Takvim</string>
-    <string name="jail_item_clipboard_accounts">Pano ve hesaplar</string>
+    <string name="jail_item_clipboard">Pano</string>
+    <string name="jail_item_accounts">Hesaplar</string>
     <string name="jail_item_location">Konum</string>
     <string name="jail_item_camera">Kamera</string>
     <string name="jail_item_microphone">Mikrofon</string>
@@ -250,4 +252,9 @@
     <string name="jail_mode_selected_photos">Seçilen fotoğraflar ve videolar</string>
     <string name="jail_summary_no_network">Ağ yok</string>
     <string name="jail_summary_recording">Bağlantılar kaydediliyor</string>
+    <string name="scopes_missing">Seçilmeyen kapsamlar · %1$d</string>
+    <string name="scopes_restart">Cihazı yeniden başlatın</string>
+    <string name="scopes_unknown">Modül kapsamı doğrulanamadı</string>
+    <string name="scopes_selected">Tüm kapsamlar seçili</string>
+    <string name="scopes_hide">Hatırlatmayı gizle</string>
 </resources>

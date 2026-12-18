@@ -16,13 +16,13 @@ use std::{collections::BTreeMap, io::Write as _, path::Path};
 
 use crate::{
     control::{self, Request},
-    sandbox_item::Item,
+    sandbox_item::{Item, Mode},
 };
 
 use super::{
     answers::{Configured, Disabled, DisabledAll, Enabled, GlobalItems, Listed, Status},
     appops, auto,
-    items::{self, Part, Settings},
+    items::{Part, Settings},
     items_of,
 };
 
@@ -144,6 +144,13 @@ fn print_disabled(
     }
 }
 
+fn mode_label(mode: &Mode) -> String {
+    match mode {
+        Mode::SelectedContacts(_) => "selected".into(),
+        _ => mode.to_string(),
+    }
+}
+
 fn print_list(out: &mut impl std::io::Write, listed: &Listed) -> std::io::Result<()> {
     if listed.apps.is_empty() {
         return writeln!(out, "No apps in the sandbox.");
@@ -155,8 +162,8 @@ fn print_list(out: &mut impl std::io::Write, listed: &Listed) -> std::io::Result
         let not_on: Vec<String> = app
             .items
             .iter()
-            .filter(|(item, mode)| *mode != item.default_mode())
-            .map(|(item, mode)| format!("{} {}", item.name(), items::mode_name(mode)))
+            .filter(|(item, mode)| **mode != item.default_mode())
+            .map(|(item, mode)| format!("{} {}", item.name(), mode_label(mode)))
             .collect();
         let not_on = if not_on.is_empty() {
             String::new()
@@ -206,7 +213,7 @@ fn print_items(
             out,
             "{:<20} {}{}",
             item.name(),
-            items::mode_name(mode),
+            mode_label(mode),
             note(item)
         )?;
     }
@@ -289,7 +296,7 @@ mod tests {
             created: 1000,
             settings: settings.into(),
         };
-        let fine = items::PRECISE_LOCATION;
+        let fine = crate::sandbox::items::PRECISE_LOCATION;
         let off: String = Item::ALL
             .iter()
             .map(|item| format!("{}=off", item.name()))
@@ -352,6 +359,8 @@ mod tests {
                 hook_health: Default::default(),
                 apps: vec![
                     ListedApp {
+                        clipboard_choice: None,
+                        clipboard_write_choice: None,
                         uid: 10100,
                         package: "com.app".into(),
                         install_id: String::new(),
@@ -367,6 +376,8 @@ mod tests {
                         auto_isolated_at: None,
                     },
                     ListedApp {
+                        clipboard_choice: None,
+                        clipboard_write_choice: None,
                         uid: 10200,
                         package: "com.shared.one".into(),
                         install_id: String::new(),

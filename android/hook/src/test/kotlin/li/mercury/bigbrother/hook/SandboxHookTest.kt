@@ -49,9 +49,9 @@ class SandboxHookTest {
             addRow(arrayOf("another_setting", "preserved", null, 1L, 2.5, "sample", blob))
         }
         val list = SandboxList(File(temporary.root, "sandbox"), {}, { _, _ -> })
-        val hooker = SandboxHook.AndroidIdQueryHooker(SandboxHook.Health {}, list)
+        val hooker = SettingsQueryHooker(SandboxHook.Health {}, list, neutralName = "Pixel")
 
-        hooker.withAndroidId(original, AndroidIdQuery.TABLE, "replacement").use { copy ->
+        hooker.rewriteCursor(original, SettingsQuery.Table(SettingsTable.SECURE), "replacement", hidesApps = false).use { copy ->
             assertContentEquals(columns, copy.columnNames)
             assertTrue(copy.moveToFirst())
             assertEquals("replacement", copy.getString(1))
@@ -70,6 +70,121 @@ class SandboxHookTest {
             assertFalse(original.isClosed)
         }
         assertTrue(original.isClosed)
+    }
+
+    class TestTarget(val packageName: String, val broken: Boolean = false) {
+        val appId: Int get() = if (broken) error("target no longer available") else 10_150
+        val isSystem: Boolean get() = false
+    }
+
+    @Test
+    fun givenVisibleAppExceptions_whenIntercepting_thenAndroidStillDecidesAndReloadRevokesAccess() {
+        val file = temporary.newFile()
+        val list = SandboxList(file, { error("unreadable") }, { _, _ -> })
+        val entry = "10205 0000000000000001\n"
+        file.writeText(entry + "visible 10205 com.example.one\n")
+        list.reload()
+        val base = SandboxHook.Health {}
+        val access = requireNotNull(AppVisibilityTarget.resolve(TestTarget::class.java, SandboxHook.Health {}))
+        val hooker = SandboxHook.AppListHooker(base, list, FilterArguments(0, 1, 2), access)
+        val allowed = TestHookChain(listOf(10_205, TestTarget("com.example.one"), 0)) { false }
+        val denied = TestHookChain(listOf(10_205, TestTarget("com.example.one"), 0)) { true }
+        val other = TestHookChain(listOf(10_205, TestTarget("com.example.other"), 0)) { false }
+        assertEquals(false, hooker.intercept(allowed))
+        assertEquals(true, hooker.intercept(denied))
+        assertEquals(true, hooker.intercept(other))
+        assertEquals(1, denied.originalCalls)
+        assertEquals(0, other.originalCalls)
+
+        file.writeText(entry)
+        list.reload()
+        assertEquals(true, hooker.intercept(allowed))
+        assertEquals(1, allowed.originalCalls)
+        assertTrue(base.active)
+    }
+
+    @Test
+    fun givenBrokenBaseGetter_whenIntercepting_thenAndroidDecidesAndBaseHealthDegrades() {
+        val file = temporary.newFile().apply { writeText("10205 0000000000000001\n") }
+        val list = SandboxList(file, { error("unreadable") }, { _, _ -> }).apply { reload() }
+        val base = SandboxHook.Health {}
+        val access = requireNotNull(AppVisibilityTarget.resolve(TestTarget::class.java, SandboxHook.Health {}))
+        val hooker = SandboxHook.AppListHooker(base, list, FilterArguments(0, 1, 2), access)
+        val chain = TestHookChain(listOf(10_205, TestTarget("com.example.one", broken = true), 0)) { false }
+        assertEquals(false, hooker.intercept(chain))
+        assertEquals(1, chain.originalCalls)
+        assertEquals(HookState.DEGRADED, base.state)
+    }
+
+    open class FakeAppsFilter(private val allowedPairs: Set<Pair<Int, Int>>, private val retainedPairs: Set<Pair<Int, Int>> = emptySet()) {
+        protected fun isImplicitlyQueryable(callingUid: Int, targetUid: Int): Boolean = (callingUid to targetUid) in allowedPairs
+        protected fun isRetainedImplicitlyQueryable(callingUid: Int, targetUid: Int): Boolean = (callingUid to targetUid) in retainedPairs
+    }
+
+    class FakeAppsFilterSubclass(allowedPairs: Set<Pair<Int, Int>>, retainedPairs: Set<Pair<Int, Int>> = emptySet()) : FakeAppsFilter(allowedPairs, retainedPairs)
+
+    @Test
+    fun givenImplicitlyQueryableTarget_whenIntercepting_thenInteractionPassesThroughExceptForModuleItself() {
+        val file = temporary.newFile().apply { writeText("10205 0000000000000001\n") }
+        val list = SandboxList(file, { error("unreadable") }, { _, _ -> }).apply { reload() }
+        val base = SandboxHook.Health {}
+        val access = requireNotNull(AppVisibilityTarget.resolve(TestTarget::class.java, SandboxHook.Health {}))
+        val interactions = SandboxHook.AppInteractions.resolve(FakeAppsFilterSubclass::class.java)
+        val filter = FakeAppsFilterSubclass(
+            allowedPairs = setOf(10_205 to 10_150),
+            retainedPairs = setOf(10_205 to 1_010_150),
+        )
+        val hooker = SandboxHook.AppListHooker(
+            base,
+            list,
+            FilterArguments(0, 1, 2),
+            access,
+            modulePackage = "li.mercury.bigbrother",
+            interactions = interactions,
+        )
+
+        val sharedApp = TestHookChain(listOf(10_205, TestTarget("com.example.partner"), 0), receiver = filter) { false }
+        val retainedApp = TestHookChain(listOf(10_205, TestTarget("com.example.partner"), 10), receiver = filter) { false }
+        val unrelatedApp = TestHookChain(listOf(10_205, TestTarget("com.example.unrelated"), 1), receiver = filter) { false }
+        val selfModule = TestHookChain(listOf(10_205, TestTarget("li.mercury.bigbrother"), 0), receiver = filter) { false }
+
+        assertEquals(false, hooker.intercept(sharedApp))
+        assertEquals(1, sharedApp.originalCalls)
+        assertEquals(false, hooker.intercept(retainedApp))
+        assertEquals(1, retainedApp.originalCalls)
+        assertEquals(true, hooker.intercept(unrelatedApp))
+        assertEquals(0, unrelatedApp.originalCalls)
+        assertEquals(true, hooker.intercept(selfModule))
+        assertEquals(0, selfModule.originalCalls)
+        assertTrue(base.active)
+    }
+
+    @Test
+    fun givenUnknownModuleIdentity_whenTargetIsImplicitlyQueryable_thenDefaultFilterIsRetained() {
+        val file = temporary.newFile().apply {
+            writeText("10205 0000000000000001\nvisible 10205 com.example.allowed\n")
+        }
+        val list = SandboxList(file, { error("unreadable") }, { _, _ -> }).apply { reload() }
+        val base = SandboxHook.Health {}
+        val access = requireNotNull(AppVisibilityTarget.resolve(TestTarget::class.java, SandboxHook.Health {}))
+        val interactions = SandboxHook.AppInteractions.resolve(FakeAppsFilterSubclass::class.java)
+        val filter = FakeAppsFilterSubclass(allowedPairs = setOf(10_205 to 10_150))
+        val hooker = SandboxHook.AppListHooker(
+            base,
+            list,
+            FilterArguments(0, 1, 2),
+            access,
+            modulePackage = null,
+            interactions = interactions,
+        )
+
+        val implicitOnly = TestHookChain(listOf(10_205, TestTarget("com.example.other"), 0), receiver = filter) { false }
+        val explicit = TestHookChain(listOf(10_205, TestTarget("com.example.allowed"), 0), receiver = filter) { false }
+
+        assertEquals(true, hooker.intercept(implicitOnly))
+        assertEquals(0, implicitOnly.originalCalls)
+        assertEquals(false, hooker.intercept(explicit))
+        assertEquals(1, explicit.originalCalls)
     }
 
     @Test
